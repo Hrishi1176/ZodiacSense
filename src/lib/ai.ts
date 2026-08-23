@@ -18,7 +18,7 @@ function getApiConfig() {
     key,
     isGroq,
     url: isGroq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.x.ai/v1/chat/completions',
-    defaultTextModel: isGroq ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'grok-2-latest',
+    defaultTextModel: isGroq ? 'openai/gpt-oss-120b' : 'grok-2-latest',
     defaultVisionModel: isGroq ? null : 'grok-2-vision-latest'
   };
 }
@@ -56,8 +56,8 @@ export async function callGrokText(
 ): Promise<GrokResponse> {
   const config = getApiConfig();
   
-  // Use config's default model to avoid "Model not found" errors on both Groq and xAI
-  const finalModel = config.defaultTextModel;
+  // Use the model from the prompt config if provided, otherwise fall back to the API default
+  const finalModel = model || config.defaultTextModel;
 
   const messages: GrokMessage[] = [
     { role: 'system', content: systemPrompt },
