@@ -18,7 +18,7 @@ function getApiConfig() {
     key,
     isGroq,
     url: isGroq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.x.ai/v1/chat/completions',
-    defaultTextModel: isGroq ? 'llama-3.3-70b-versatile' : 'grok-2-latest',
+    defaultTextModel: isGroq ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'grok-2-latest',
     defaultVisionModel: isGroq ? null : 'grok-2-vision-latest'
   };
 }
