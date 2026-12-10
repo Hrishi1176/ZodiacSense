@@ -7,17 +7,24 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:contracts": "vitest run tests/contracts",
+    "test:unit": "vitest run tests/unit",
+    "test:api": "vitest run tests/api",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
     "extract-audio": "node scripts/extract-bg-audio.cjs",
     "transcribe-narration": "node scripts/transcribe-narration.cjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/noto-sans-bengali": "^5.3.1",
+    "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
     "@mediapipe/camera_utils": "^0.3.1675466862",
     "@mediapipe/hands": "^0.4.1675469240",
     "@types/leaflet": "^1.9.22",
     "@vvo/tzdb": "^6.198.0",
-    "astronomia": "^4.2.0",
     "bcryptjs": "^3.0.3",
-    "celestine": "^0.2.1",
     "framer-motion": "^12.43.0",
     "google-translate-api-x": "^10.7.3",
     "html2canvas": "^1.4.1",
@@ -37,17 +44,25 @@
     "react-leaflet": "^5.0.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "sweph": "^2.10.3-7"
+    "sweph": "^2.10.3-7",
+    "tz-lookup": "^6.1.25"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
     "ffmpeg-static": "^5.3.0",
-    "typescript": "^5"
+    "jsdom": "^31.0.1",
+    "typescript": "^5",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^3.2.7"
   },
   "allowScripts": {
     "ffmpeg-static@5.3.0": true

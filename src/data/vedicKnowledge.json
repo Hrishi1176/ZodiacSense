@@ -975,7 +975,6 @@
     {
       "tags": [
         "Sun",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -984,7 +983,6 @@
     {
       "tags": [
         "Sun",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -993,7 +991,6 @@
     {
       "tags": [
         "Sun",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1002,7 +999,6 @@
     {
       "tags": [
         "Sun",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1011,7 +1007,6 @@
     {
       "tags": [
         "Sun",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1020,7 +1015,6 @@
     {
       "tags": [
         "Sun",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1029,7 +1023,6 @@
     {
       "tags": [
         "Sun",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1038,7 +1031,6 @@
     {
       "tags": [
         "Sun",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1047,7 +1039,6 @@
     {
       "tags": [
         "Sun",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1056,7 +1047,6 @@
     {
       "tags": [
         "Sun",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1065,7 +1055,6 @@
     {
       "tags": [
         "Sun",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1074,7 +1063,6 @@
     {
       "tags": [
         "Sun",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1083,7 +1071,6 @@
     {
       "tags": [
         "Moon",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1092,7 +1079,6 @@
     {
       "tags": [
         "Moon",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1101,7 +1087,6 @@
     {
       "tags": [
         "Moon",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1110,7 +1095,6 @@
     {
       "tags": [
         "Moon",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1119,7 +1103,6 @@
     {
       "tags": [
         "Moon",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1128,7 +1111,6 @@
     {
       "tags": [
         "Moon",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1137,7 +1119,6 @@
     {
       "tags": [
         "Moon",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1146,7 +1127,6 @@
     {
       "tags": [
         "Moon",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1155,7 +1135,6 @@
     {
       "tags": [
         "Moon",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1164,7 +1143,6 @@
     {
       "tags": [
         "Moon",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1173,7 +1151,6 @@
     {
       "tags": [
         "Moon",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1182,7 +1159,6 @@
     {
       "tags": [
         "Moon",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1191,7 +1167,6 @@
     {
       "tags": [
         "Mars",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1200,7 +1175,6 @@
     {
       "tags": [
         "Mars",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1209,7 +1183,6 @@
     {
       "tags": [
         "Mars",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1218,7 +1191,6 @@
     {
       "tags": [
         "Mars",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1227,7 +1199,6 @@
     {
       "tags": [
         "Mars",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1236,7 +1207,6 @@
     {
       "tags": [
         "Mars",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1245,7 +1215,6 @@
     {
       "tags": [
         "Mars",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1254,7 +1223,6 @@
     {
       "tags": [
         "Mars",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1263,7 +1231,6 @@
     {
       "tags": [
         "Mars",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1272,7 +1239,6 @@
     {
       "tags": [
         "Mars",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1281,7 +1247,6 @@
     {
       "tags": [
         "Mars",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1290,7 +1255,6 @@
     {
       "tags": [
         "Mars",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1299,7 +1263,6 @@
     {
       "tags": [
         "Mercury",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1308,7 +1271,6 @@
     {
       "tags": [
         "Mercury",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1317,7 +1279,6 @@
     {
       "tags": [
         "Mercury",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1326,7 +1287,6 @@
     {
       "tags": [
         "Mercury",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1335,7 +1295,6 @@
     {
       "tags": [
         "Mercury",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1344,7 +1303,6 @@
     {
       "tags": [
         "Mercury",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1353,7 +1311,6 @@
     {
       "tags": [
         "Mercury",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1362,7 +1319,6 @@
     {
       "tags": [
         "Mercury",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1371,7 +1327,6 @@
     {
       "tags": [
         "Mercury",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1380,7 +1335,6 @@
     {
       "tags": [
         "Mercury",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1389,7 +1343,6 @@
     {
       "tags": [
         "Mercury",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1398,7 +1351,6 @@
     {
       "tags": [
         "Mercury",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1407,7 +1359,6 @@
     {
       "tags": [
         "Jupiter",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1416,7 +1367,6 @@
     {
       "tags": [
         "Jupiter",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1425,7 +1375,6 @@
     {
       "tags": [
         "Jupiter",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1434,7 +1383,6 @@
     {
       "tags": [
         "Jupiter",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1443,7 +1391,6 @@
     {
       "tags": [
         "Jupiter",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1452,7 +1399,6 @@
     {
       "tags": [
         "Jupiter",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1461,7 +1407,6 @@
     {
       "tags": [
         "Jupiter",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1470,7 +1415,6 @@
     {
       "tags": [
         "Jupiter",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1479,7 +1423,6 @@
     {
       "tags": [
         "Jupiter",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1488,7 +1431,6 @@
     {
       "tags": [
         "Jupiter",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1497,7 +1439,6 @@
     {
       "tags": [
         "Jupiter",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1506,7 +1447,6 @@
     {
       "tags": [
         "Jupiter",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1515,7 +1455,6 @@
     {
       "tags": [
         "Venus",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1524,7 +1463,6 @@
     {
       "tags": [
         "Venus",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1533,7 +1471,6 @@
     {
       "tags": [
         "Venus",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1542,7 +1479,6 @@
     {
       "tags": [
         "Venus",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1551,7 +1487,6 @@
     {
       "tags": [
         "Venus",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1560,7 +1495,6 @@
     {
       "tags": [
         "Venus",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1569,7 +1503,6 @@
     {
       "tags": [
         "Venus",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1578,7 +1511,6 @@
     {
       "tags": [
         "Venus",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1587,7 +1519,6 @@
     {
       "tags": [
         "Venus",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1596,7 +1527,6 @@
     {
       "tags": [
         "Venus",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1605,7 +1535,6 @@
     {
       "tags": [
         "Venus",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1614,7 +1543,6 @@
     {
       "tags": [
         "Venus",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1623,7 +1551,6 @@
     {
       "tags": [
         "Saturn",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1632,7 +1559,6 @@
     {
       "tags": [
         "Saturn",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1641,7 +1567,6 @@
     {
       "tags": [
         "Saturn",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1650,7 +1575,6 @@
     {
       "tags": [
         "Saturn",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1659,7 +1583,6 @@
     {
       "tags": [
         "Saturn",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1668,7 +1591,6 @@
     {
       "tags": [
         "Saturn",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1677,7 +1599,6 @@
     {
       "tags": [
         "Saturn",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1686,7 +1607,6 @@
     {
       "tags": [
         "Saturn",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1695,7 +1615,6 @@
     {
       "tags": [
         "Saturn",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1704,7 +1623,6 @@
     {
       "tags": [
         "Saturn",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1713,7 +1631,6 @@
     {
       "tags": [
         "Saturn",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1722,7 +1639,6 @@
     {
       "tags": [
         "Saturn",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1731,7 +1647,6 @@
     {
       "tags": [
         "Rahu",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1740,7 +1655,6 @@
     {
       "tags": [
         "Rahu",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1749,7 +1663,6 @@
     {
       "tags": [
         "Rahu",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1758,7 +1671,6 @@
     {
       "tags": [
         "Rahu",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1767,7 +1679,6 @@
     {
       "tags": [
         "Rahu",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1776,7 +1687,6 @@
     {
       "tags": [
         "Rahu",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1785,7 +1695,6 @@
     {
       "tags": [
         "Rahu",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1794,7 +1703,6 @@
     {
       "tags": [
         "Rahu",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1803,7 +1711,6 @@
     {
       "tags": [
         "Rahu",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1812,7 +1719,6 @@
     {
       "tags": [
         "Rahu",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1821,7 +1727,6 @@
     {
       "tags": [
         "Rahu",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1830,7 +1735,6 @@
     {
       "tags": [
         "Rahu",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1839,7 +1743,6 @@
     {
       "tags": [
         "Ketu",
-        "1th house",
         "1st house"
       ],
       "weight": 3,
@@ -1848,7 +1751,6 @@
     {
       "tags": [
         "Ketu",
-        "2th house",
         "2nd house"
       ],
       "weight": 3,
@@ -1857,7 +1759,6 @@
     {
       "tags": [
         "Ketu",
-        "3th house",
         "3rd house"
       ],
       "weight": 3,
@@ -1866,7 +1767,6 @@
     {
       "tags": [
         "Ketu",
-        "4th house",
         "4th house"
       ],
       "weight": 3,
@@ -1875,7 +1775,6 @@
     {
       "tags": [
         "Ketu",
-        "5th house",
         "5th house"
       ],
       "weight": 3,
@@ -1884,7 +1783,6 @@
     {
       "tags": [
         "Ketu",
-        "6th house",
         "6th house"
       ],
       "weight": 3,
@@ -1893,7 +1791,6 @@
     {
       "tags": [
         "Ketu",
-        "7th house",
         "7th house"
       ],
       "weight": 3,
@@ -1902,7 +1799,6 @@
     {
       "tags": [
         "Ketu",
-        "8th house",
         "8th house"
       ],
       "weight": 3,
@@ -1911,7 +1807,6 @@
     {
       "tags": [
         "Ketu",
-        "9th house",
         "9th house"
       ],
       "weight": 3,
@@ -1920,7 +1815,6 @@
     {
       "tags": [
         "Ketu",
-        "10th house",
         "10th house"
       ],
       "weight": 3,
@@ -1929,7 +1823,6 @@
     {
       "tags": [
         "Ketu",
-        "11th house",
         "11th house"
       ],
       "weight": 3,
@@ -1938,7 +1831,6 @@
     {
       "tags": [
         "Ketu",
-        "12th house",
         "12th house"
       ],
       "weight": 3,
@@ -1946,8 +1838,8 @@
     },
     {
       "tags": [
-        "1th lord",
-        "1th house",
+        "1st lord",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -1955,8 +1847,8 @@
     },
     {
       "tags": [
-        "1th lord",
-        "2th house",
+        "1st lord",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -1964,8 +1856,8 @@
     },
     {
       "tags": [
-        "1th lord",
-        "3th house",
+        "1st lord",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -1973,7 +1865,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "4th house",
         "House Lord"
       ],
@@ -1982,7 +1874,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "5th house",
         "House Lord"
       ],
@@ -1991,7 +1883,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "6th house",
         "House Lord"
       ],
@@ -2000,7 +1892,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "7th house",
         "House Lord"
       ],
@@ -2009,7 +1901,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "8th house",
         "House Lord"
       ],
@@ -2018,7 +1910,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "9th house",
         "House Lord"
       ],
@@ -2027,7 +1919,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "10th house",
         "House Lord"
       ],
@@ -2036,7 +1928,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "11th house",
         "House Lord"
       ],
@@ -2045,7 +1937,7 @@
     },
     {
       "tags": [
-        "1th lord",
+        "1st lord",
         "12th house",
         "House Lord"
       ],
@@ -2054,8 +1946,8 @@
     },
     {
       "tags": [
-        "2th lord",
-        "1th house",
+        "2nd lord",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2063,8 +1955,8 @@
     },
     {
       "tags": [
-        "2th lord",
-        "2th house",
+        "2nd lord",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2072,8 +1964,8 @@
     },
     {
       "tags": [
-        "2th lord",
-        "3th house",
+        "2nd lord",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2081,7 +1973,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "4th house",
         "House Lord"
       ],
@@ -2090,7 +1982,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "5th house",
         "House Lord"
       ],
@@ -2099,7 +1991,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "6th house",
         "House Lord"
       ],
@@ -2108,7 +2000,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "7th house",
         "House Lord"
       ],
@@ -2117,7 +2009,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "8th house",
         "House Lord"
       ],
@@ -2126,7 +2018,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "9th house",
         "House Lord"
       ],
@@ -2135,7 +2027,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "10th house",
         "House Lord"
       ],
@@ -2144,7 +2036,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "11th house",
         "House Lord"
       ],
@@ -2153,7 +2045,7 @@
     },
     {
       "tags": [
-        "2th lord",
+        "2nd lord",
         "12th house",
         "House Lord"
       ],
@@ -2162,8 +2054,8 @@
     },
     {
       "tags": [
-        "3th lord",
-        "1th house",
+        "3rd lord",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2171,8 +2063,8 @@
     },
     {
       "tags": [
-        "3th lord",
-        "2th house",
+        "3rd lord",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2180,8 +2072,8 @@
     },
     {
       "tags": [
-        "3th lord",
-        "3th house",
+        "3rd lord",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2189,7 +2081,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "4th house",
         "House Lord"
       ],
@@ -2198,7 +2090,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "5th house",
         "House Lord"
       ],
@@ -2207,7 +2099,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "6th house",
         "House Lord"
       ],
@@ -2216,7 +2108,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "7th house",
         "House Lord"
       ],
@@ -2225,7 +2117,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "8th house",
         "House Lord"
       ],
@@ -2234,7 +2126,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "9th house",
         "House Lord"
       ],
@@ -2243,7 +2135,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "10th house",
         "House Lord"
       ],
@@ -2252,7 +2144,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "11th house",
         "House Lord"
       ],
@@ -2261,7 +2153,7 @@
     },
     {
       "tags": [
-        "3th lord",
+        "3rd lord",
         "12th house",
         "House Lord"
       ],
@@ -2271,7 +2163,7 @@
     {
       "tags": [
         "4th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2280,7 +2172,7 @@
     {
       "tags": [
         "4th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2289,7 +2181,7 @@
     {
       "tags": [
         "4th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2379,7 +2271,7 @@
     {
       "tags": [
         "5th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2388,7 +2280,7 @@
     {
       "tags": [
         "5th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2397,7 +2289,7 @@
     {
       "tags": [
         "5th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2487,7 +2379,7 @@
     {
       "tags": [
         "6th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2496,7 +2388,7 @@
     {
       "tags": [
         "6th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2505,7 +2397,7 @@
     {
       "tags": [
         "6th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2595,7 +2487,7 @@
     {
       "tags": [
         "7th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2604,7 +2496,7 @@
     {
       "tags": [
         "7th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2613,7 +2505,7 @@
     {
       "tags": [
         "7th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2703,7 +2595,7 @@
     {
       "tags": [
         "8th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2712,7 +2604,7 @@
     {
       "tags": [
         "8th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2721,7 +2613,7 @@
     {
       "tags": [
         "8th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2811,7 +2703,7 @@
     {
       "tags": [
         "9th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2820,7 +2712,7 @@
     {
       "tags": [
         "9th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2829,7 +2721,7 @@
     {
       "tags": [
         "9th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2919,7 +2811,7 @@
     {
       "tags": [
         "10th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -2928,7 +2820,7 @@
     {
       "tags": [
         "10th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -2937,7 +2829,7 @@
     {
       "tags": [
         "10th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -3027,7 +2919,7 @@
     {
       "tags": [
         "11th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -3036,7 +2928,7 @@
     {
       "tags": [
         "11th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -3045,7 +2937,7 @@
     {
       "tags": [
         "11th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -3135,7 +3027,7 @@
     {
       "tags": [
         "12th lord",
-        "1th house",
+        "1st house",
         "House Lord"
       ],
       "weight": 2,
@@ -3144,7 +3036,7 @@
     {
       "tags": [
         "12th lord",
-        "2th house",
+        "2nd house",
         "House Lord"
       ],
       "weight": 2,
@@ -3153,7 +3045,7 @@
     {
       "tags": [
         "12th lord",
-        "3th house",
+        "3rd house",
         "House Lord"
       ],
       "weight": 2,
@@ -3684,7 +3576,6 @@
     {
       "tags": [
         "Sun Mahadasha",
-        "Sun Mahadasha",
         "Dasha",
         "Transit"
       ],
@@ -3693,7 +3584,6 @@
     },
     {
       "tags": [
-        "Moon Mahadasha",
         "Moon Mahadasha",
         "Dasha",
         "Transit"
@@ -3704,7 +3594,6 @@
     {
       "tags": [
         "Mars Mahadasha",
-        "Mars Mahadasha",
         "Dasha",
         "Transit"
       ],
@@ -3713,7 +3602,6 @@
     },
     {
       "tags": [
-        "Rahu Mahadasha",
         "Rahu Mahadasha",
         "Dasha",
         "Transit"
@@ -3724,7 +3612,6 @@
     {
       "tags": [
         "Jupiter Mahadasha",
-        "Jupiter Mahadasha",
         "Dasha",
         "Transit"
       ],
@@ -3733,7 +3620,6 @@
     },
     {
       "tags": [
-        "Saturn Mahadasha",
         "Saturn Mahadasha",
         "Dasha",
         "Transit"
@@ -3744,7 +3630,6 @@
     {
       "tags": [
         "Mercury Mahadasha",
-        "Mercury Mahadasha",
         "Dasha",
         "Transit"
       ],
@@ -3753,7 +3638,6 @@
     },
     {
       "tags": [
-        "Ketu Mahadasha",
         "Ketu Mahadasha",
         "Dasha",
         "Transit"
@@ -3764,7 +3648,6 @@
     {
       "tags": [
         "Venus Mahadasha",
-        "Venus Mahadasha",
         "Dasha",
         "Transit"
       ],
@@ -3774,7 +3657,9 @@
     {
       "tags": [
         "Sade Sati (Rising Phase)",
-        "Saturn transit in 12th from Moon: Initiates mental restructuring, foreign travel, budget discipline, and introspection. Mahadasha",
+        "Saturn transit in 12th from Moon",
+        "Sade Sati",
+        "Saturn",
         "Dasha",
         "Transit"
       ],
@@ -3784,7 +3669,9 @@
     {
       "tags": [
         "Sade Sati (Peak Phase)",
-        "Saturn transit in 1st over Natal Moon: Tests emotional endurance, strengthens self-reliance, and builds ironclad character. Mahadasha",
+        "Saturn transit in 1st over Natal Moon",
+        "Sade Sati",
+        "Saturn",
         "Dasha",
         "Transit"
       ],
@@ -3794,9 +3681,11 @@
     {
       "tags": [
         "Sade Sati (Setting Phase)",
-        "Saturn transit in 2nd from Moon: Reorganizes financial resources, speech, family commitments, and establishes permanent stability. Mahadasha",
+        "Saturn transit in 2nd from Moon",
         "Dasha",
-        "Transit"
+        "Transit",
+        "Sade Sati",
+        "Saturn"
       ],
       "weight": 2,
       "text": "Sade Sati (Setting Phase): Saturn transit in 2nd from Moon: Reorganizes financial resources, speech, family commitments, and establishes permanent stability."

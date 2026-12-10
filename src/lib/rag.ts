@@ -1,11 +1,10 @@
 /**
- * Advanced Hybrid RAG Engine for Vedic Astrology.
+ * Hybrid RAG Engine for Vedic Astrology.
  *
  * Combines:
- * 1. IDF-weighted tag matching for natal chart placements (Planets, Signs, Houses, Lords, Yogas, Doshas, Dasha)
- * 2. Intent & query-aware semantic bigram/unigram retrieval for user chat queries & targeted questions
- * 3. BM25-style term frequency saturation and document length normalization
- * 4. Topic boosting & MMR diversity filtering to ensure high relevance without redundancy
+ * 1. Case-insensitive IDF-weighted tag matching for natal placements & doshas
+ * 2. Intent & query-aware semantic bigram/unigram retrieval
+ * 3. Entry weight & Jaccard diversity deduplication so top-K covers varied facets
  */
 
 import vedicKnowledge from '@/data/vedicKnowledge.json';
@@ -45,11 +44,12 @@ export interface ChartData {
 
 const allEntries: VedicEntry[] = vedicKnowledge.entries;
 
-// ─── IDF Pre-computation ────────────────────────────────────────────────────
+// ─── Case-Insensitive IDF Pre-computation ───────────────────────────────────
 
 const tagDF = new Map<string, number>();
 for (const entry of allEntries) {
-  for (const tag of new Set(entry.tags)) {
+  const uniqueLowerTags = new Set(entry.tags.map((t) => t.toLowerCase()));
+  for (const tag of uniqueLowerTags) {
     tagDF.set(tag, (tagDF.get(tag) ?? 0) + 1);
   }
 }
@@ -85,16 +85,22 @@ function bigrams(tokens: string[]): string[] {
 }
 
 function ordinalSuffix(n: number): string {
-  if (n === 1) return 'st';
-  if (n === 2) return 'nd';
-  if (n === 3) return 'rd';
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return 'th';
+  if (n % 10 === 1) return 'st';
+  if (n % 10 === 2) return 'nd';
+  if (n % 10 === 3) return 'rd';
   return 'th';
 }
 
-// ─── Keyword & Tag Builder ──────────────────────────────────────────────────
+// ─── Keyword & Tag Builder (Normalized Lowercase) ───────────────────────────
 
 function buildKeywords(chart: ChartData, userQuery?: string): Set<string> {
   const keywords = new Set<string>();
+  const add = (val: string) => {
+    const trimmed = val.trim().toLowerCase();
+    if (trimmed) keywords.add(trimmed);
+  };
 
   const planets: Array<[string, ChartPlanet | undefined]> = [
     ['Sun', chart.sun],
@@ -110,109 +116,85 @@ function buildKeywords(chart: ChartData, userQuery?: string): Set<string> {
 
   planets.forEach(([name, p]) => {
     if (!p) return;
-    keywords.add(name);
+    add(name);
     if (p.sign) {
-      keywords.add(p.sign);
-      keywords.add(`${name} in ${p.sign}`);
+      add(p.sign);
+      add(`${name} in ${p.sign}`);
     }
     if (p.house) {
-      const houseStr = `${p.house}${ordinalSuffix(p.house)} house`;
-      keywords.add(houseStr);
-      keywords.add(`${p.house}th house`);
-      keywords.add(`${name} in ${p.house}th House`);
-      keywords.add(`${p.house}th lord`);
+      const ord = `${p.house}${ordinalSuffix(p.house)}`;
+      add(`${ord} house`);
+      add(`${name} in ${ord} House`);
+      add(`${ord} lord`);
     }
   });
 
   if (chart.ascendant?.sign) {
-    keywords.add('1st house');
-    keywords.add('Ascendant');
-    keywords.add('Lagna');
-    keywords.add(chart.ascendant.sign);
-    keywords.add(`${chart.ascendant.sign} Lagna`);
+    add('1st house');
+    add('Ascendant');
+    add('Lagna');
+    add(chart.ascendant.sign);
+    add(`${chart.ascendant.sign} Lagna`);
   }
 
   if (chart.nakshatra?.name) {
-    keywords.add(chart.nakshatra.name);
-    keywords.add(`${chart.nakshatra.name} Nakshatra`);
+    add(chart.nakshatra.name);
+    add(`${chart.nakshatra.name} Nakshatra`);
   }
 
   if (chart.currentDasha) {
     const dashaLord = chart.currentDasha.split(' ')[0].replace('Mahadasha', '').trim();
     if (dashaLord) {
-      keywords.add(dashaLord);
-      keywords.add(`${dashaLord} Mahadasha`);
+      add(dashaLord);
+      add(`${dashaLord} Mahadasha`);
     }
-    keywords.add('Dasha');
-    keywords.add('Mahadasha');
+    add('Dasha');
+    add('Mahadasha');
   }
 
   if (chart.currentAntardasha) {
-    keywords.add(chart.currentAntardasha);
-    keywords.add('Antardasha');
+    add(chart.currentAntardasha);
+    add('Antardasha');
   }
 
-  if (chart.manglikStatus && /manglik/i.test(chart.manglikStatus)) {
-    keywords.add('Manglik');
-    keywords.add('Mangal Dosha');
-    keywords.add('Kuja Dosha');
-    keywords.add('cancellation');
+  if (chart.manglikStatus && /manglik/i.test(chart.manglikStatus) && !/non-manglik/i.test(chart.manglikStatus)) {
+    add('Manglik');
+    add('Mangal Dosha');
+    add('Kuja Dosha');
+    add('cancellation');
   }
 
-  // Yogas & Doshas present in chart
   if (Array.isArray(chart.yogas)) {
-    chart.yogas.forEach((y) => keywords.add(y.name));
+    chart.yogas.forEach((y) => add(y.name));
   }
   if (Array.isArray(chart.doshas)) {
-    chart.doshas.forEach((d) => keywords.add(d.name));
+    chart.doshas.forEach((d) => add(d.name));
   }
 
-  // User chat query injection
   if (userQuery && userQuery.trim().length > 0) {
     const qTokens = tokenize(userQuery);
-    qTokens.forEach((t) => {
-      keywords.add(t);
-      // Capitalize first letter to match tags
-      keywords.add(t.charAt(0).toUpperCase() + t.slice(1));
-    });
+    qTokens.forEach((t) => add(t));
 
-    // Semantic intent expansion
-    if (/career|job|profession|promotion|work|business|karma/i.test(userQuery)) {
-      keywords.add('Career');
-      keywords.add('10th house');
-      keywords.add('Dashamsha D10 Chart');
-      keywords.add('Profession');
+    if (/career|job|profession|promotion|work|business|karma|income/i.test(userQuery)) {
+      ['Career', '10th house', 'Dashamsha D10 Chart', 'Profession'].forEach(add);
     }
-    if (/marriage|spouse|husband|wife|partner|love|relationship|compatibility/i.test(userQuery)) {
-      keywords.add('Marriage');
-      keywords.add('7th house');
-      keywords.add('Ashtakoot');
-      keywords.add('Compatibility');
-      keywords.add('Venus');
+    if (/marriage|spouse|husband|wife|partner|love|relationship|compatibility|wedding/i.test(userQuery)) {
+      ['Marriage', '7th house', 'Ashtakoot', 'Compatibility', 'Venus'].forEach(add);
     }
-    if (/wealth|money|finance|rich|earning|income|property/i.test(userQuery)) {
-      keywords.add('Wealth');
-      keywords.add('2nd house');
-      keywords.add('11th house');
-      keywords.add('Dhana Yoga');
-      keywords.add('Finance');
+    if (/wealth|money|finance|rich|earning|property|savings|debt/i.test(userQuery)) {
+      ['Wealth', '2nd house', '11th house', 'Dhana Yoga', 'Finance'].forEach(add);
     }
-    if (/health|disease|illness|recovery|surgery|immune/i.test(userQuery)) {
-      keywords.add('Health');
-      keywords.add('6th house');
-      keywords.add('Maha Mrityunjaya Mantra');
-      keywords.add('Longevity');
+    if (/health|disease|illness|recovery|surgery|immune|stress|peace/i.test(userQuery)) {
+      ['Health', '6th house', 'Maha Mrityunjaya Mantra', 'Longevity'].forEach(add);
     }
-    if (/remedy|gemstone|stone|mantra|puja|upaya/i.test(userQuery)) {
-      keywords.add('Remedy');
-      keywords.add('Gemstone');
-      keywords.add('Mantra');
+    if (/remedy|gemstone|stone|mantra|puja|upaya|solution|worry/i.test(userQuery)) {
+      ['Remedy', 'Gemstone', 'Mantra'].forEach(add);
     }
     if (/foreign|travel|abroad|visa|settlement/i.test(userQuery)) {
-      keywords.add('12th house');
-      keywords.add('9th house');
-      keywords.add('Foreign Residence & 12th House');
-      keywords.add('Rahu');
+      ['12th house', '9th house', 'Foreign Residence & 12th House', 'Rahu'].forEach(add);
+    }
+    if (/sade sati|saturn|shani|delay/i.test(userQuery)) {
+      ['Sade Sati', 'Saturn'].forEach(add);
     }
   }
 
@@ -227,10 +209,10 @@ function scoreEntry(
   queryTokens: string[],
   userQueryTokens: string[],
 ): number {
-  // 1. IDF-weighted tag matching (50% weight)
   let tagScore = 0;
   let tagMatches = 0;
-  for (const tag of entry.tags) {
+  for (const rawTag of entry.tags) {
+    const tag = rawTag.toLowerCase();
     if (keywords.has(tag)) {
       const idf = tagIDF.get(tag) ?? 1.5;
       tagScore += idf;
@@ -239,7 +221,6 @@ function scoreEntry(
   }
   if (tagMatches === 0 && userQueryTokens.length === 0) return 0;
 
-  // 2. Text similarity via bigram & unigram overlap (35% weight)
   const entryTokens = tokenize(entry.text);
   const entryBigrams = new Set(bigrams(entryTokens));
   const entryTokenSet = new Set(entryTokens);
@@ -247,45 +228,34 @@ function scoreEntry(
   let queryBigramMatches = 0;
   let queryUnigramMatches = 0;
 
-  if (userQueryTokens.length > 0) {
-    const uqBigrams = bigrams(userQueryTokens);
-    for (const bg of uqBigrams) {
-      if (entryBigrams.has(bg)) queryBigramMatches += 1;
-    }
-    for (const qt of userQueryTokens) {
-      if (entryTokenSet.has(qt)) queryUnigramMatches += 1;
-    }
-  } else {
-    const qBigrams = bigrams(queryTokens);
-    for (const bg of qBigrams) {
-      if (entryBigrams.has(bg)) queryBigramMatches += 1;
-    }
-    for (const qt of queryTokens) {
-      if (entryTokenSet.has(qt)) queryUnigramMatches += 1;
-    }
+  const activeTokens = userQueryTokens.length > 0 ? userQueryTokens : queryTokens;
+  const activeBigrams = bigrams(activeTokens);
+  for (const bg of activeBigrams) {
+    if (entryBigrams.has(bg)) queryBigramMatches += 1;
+  }
+  for (const qt of activeTokens) {
+    if (entryTokenSet.has(qt)) queryUnigramMatches += 1;
   }
 
   const textSimScore =
-    (queryBigramMatches * 3 + queryUnigramMatches * 1.5) /
-    Math.max(1, userQueryTokens.length > 0 ? userQueryTokens.length : queryTokens.length);
-
-  // 3. Entry base weight (15% weight)
+    (queryBigramMatches * 3 + queryUnigramMatches * 1.5) / Math.max(1, activeTokens.length);
   const weightBonus = (entry.weight || 2) / 3;
-
-  // Query relevance boost: if user asked a specific question and text contains the exact phrase
-  let intentBoost = 0;
-  if (userQueryTokens.length > 0 && queryUnigramMatches > 0) {
-    intentBoost = 10;
-  }
+  const intentBoost = userQueryTokens.length > 0 && queryUnigramMatches > 0 ? 10 : 0;
 
   return tagScore * 5 + textSimScore * 4 + weightBonus * 2 + intentBoost;
 }
 
+function jaccardSimilarity(tokensA: Set<string>, tokensB: Set<string>): number {
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+  let intersection = 0;
+  for (const t of tokensA) {
+    if (tokensB.has(t)) intersection += 1;
+  }
+  return intersection / (tokensA.size + tokensB.size - intersection);
+}
+
 // ─── Public API ─────────────────────────────────────────────────────────────
 
-/**
- * Retrieve the most relevant classical Vedic knowledge for a chart & optional user query.
- */
 export function retrieveVedicContext(
   chart: ChartData,
   userQueryOrTopK?: string | number,
@@ -307,33 +277,28 @@ export function retrieveVedicContext(
   const scored = allEntries
     .map((entry) => ({
       entry,
+      tokens: new Set(tokenize(entry.text)),
       score: scoreEntry(entry, keywords, queryTokens, userQueryTokens),
     }))
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score);
 
-  // Ensure diversity (avoid returning 10 entries of the exact same planet/tag)
-  const seenTexts = new Set<string>();
-  const diverseResults: VedicEntry[] = [];
-
-  for (const s of scored) {
-    if (diverseResults.length >= limit) break;
-    if (!seenTexts.has(s.entry.text)) {
-      seenTexts.add(s.entry.text);
-      diverseResults.push(s.entry);
+  const selected: Array<{ entry: VedicEntry; tokens: Set<string> }> = [];
+  for (const candidate of scored) {
+    if (selected.length >= limit) break;
+    const tooSimilar = selected.some((prev) => jaccardSimilarity(prev.tokens, candidate.tokens) > 0.72);
+    if (!tooSimilar) {
+      selected.push({ entry: candidate.entry, tokens: candidate.tokens });
     }
   }
 
-  if (diverseResults.length === 0) {
+  if (selected.length === 0) {
     return 'No specific reference rules needed. Use classical Brihat Parashara Hora Shastra principles.';
   }
 
-  return diverseResults.map((e, i) => `${i + 1}. ${e.text}`).join('\n');
+  return selected.map((s, i) => `${i + 1}. ${s.entry.text}`).join('\n');
 }
 
-/**
- * Retrieve context based on two partner charts for marriage synastry.
- */
 export function retrieveMarriageContext(
   chart1: ChartData,
   chart2: ChartData,

@@ -1,30 +1,36 @@
 /**
- * Chart Analysis Engine — 100% Deterministic Vedic Chart Interpretation & 50+ Classical Yogas.
+ * Chart Analysis Engine — Deterministic Vedic Chart Interpretation & Classical Yogas.
  *
  * Implements classical Parashari rules:
- * - Pancha Mahapurusha Yogas (Ruchaka, Bhadra, Hamsa, Malavya, Sasa)
- * - Major Raja Yogas & Dharma-Karmadhipati
+ * - Pancha Mahapurusha Yogas (Ruchaka, Bhadra, Hamsa, Malavya, Sasa) with combustion guards
+ * - Major Raja Yogas, Dharma-Karmadhipati (Sambandha & Yogakaraka) & Parivartana Yogas
  * - Vipareeta Raja Yogas (Harsha, Sarala, Vimala)
- * - Dhana Yogas (Wealth combinations of 1st, 2nd, 5th, 9th, 11th lords)
- * - Neechabhanga Raja Yoga (Cancellation of debilitation)
- * - Solar & Lunar Yogas (Sunapha, Anapha, Durudhara, Vesi, Vosi, Ubhayachari)
- * - Saraswati, Lakshmi, Amala, Gaja Kesari, Budhaditya, Chandra-Mangal Yogas
- * - Parivartana Yogas (Maha, Dainya, Khala exchanges)
- * - House Lords, Kendra/Trikona/Dusthana distribution, and Life Area ratings
+ * - Dhana Yogas (1st, 2nd, 5th, 9th, 11th lord links)
+ * - Neechabhanga Raja Yoga (multi-condition cancellation of debilitation)
+ * - Solar & Lunar Yogas (Sunapha, Anapha, Durudhara)
+ * - Saraswati, Lakshmi, Amala, Gaja Kesari, Budhaditya (combustion-aware), Chandra-Mangal Yogas
+ * - Dynamic 6-Area Life Ratings & Birth-Time Sensitivity Confidence Scores
  */
 
 import type { BirthChartData, PlanetPosition } from '@/lib/ephemeris';
 import {
-  SIGNS, signIndex, houseDistance, getDignity, getGana, nakshatraIndex,
-  HOUSE_THEMES, PLANET_REMEDIES, SIGN_LORDS, type Dignity, type Sign,
+  SIGNS, signIndex, houseDistance, getDignity, doesPlanetAspectSign,
+  HOUSE_THEMES, PLANET_REMEDIES, SIGN_LORDS, EXALTATION, YOGAKARAKA_BY_LAGNA,
+  nakshatraIndex, getGana,
+  type Dignity, type Sign,
 } from './constants';
+import { evaluateCanonicalManglik } from './doshas';
+import { checkCombustion, computeAllPlanetStrengths, type PlanetStrength } from './planet-strength';
 
 export interface PlanetAnalysis {
   planet: string;
   sign: string;
   house: number;
+  bhavaHouse?: number;
   dignity: Dignity;
   isRetrograde: boolean;
+  isCombust: boolean;
+  isRashiSandhi?: boolean;
   degree: string;
   speed?: number;
 }
@@ -71,66 +77,66 @@ const TRIKONA = [1, 5, 9];
 const DUSTHANA = [6, 8, 12];
 
 export function analyzeManglik(chart: BirthChartData): ManglikAnalysis {
-  const lagna = chart.ascendant.sign;
-  const moonSign = chart.moon.sign;
-  const marsHouseFromLagna = houseDistance(lagna, chart.mars.sign);
-  const marsHouseFromMoon = houseDistance(moonSign, chart.mars.sign);
-  const manglikHouses = [1, 2, 4, 7, 8, 12];
-
-  const fromLagna = manglikHouses.includes(marsHouseFromLagna);
-  const fromMoon = manglikHouses.includes(marsHouseFromMoon);
-  const isManglik = fromLagna || fromMoon;
-
-  let cancellation = 'Not applicable';
-  let severity: ManglikAnalysis['severity'] = 'None';
-
-  if (isManglik) {
-    severity = fromLagna && fromMoon ? 'Full' : 'Partial';
-    const cancellations: string[] = [];
-
-    if (marsHouseFromLagna === 1 && chart.mars.sign === 'Aries') cancellations.push('Mars in Aries in 1st');
-    if (marsHouseFromLagna === 4 && chart.mars.sign === 'Scorpio') cancellations.push('Mars in Scorpio in 4th');
-    if (marsHouseFromLagna === 7 && chart.mars.sign === 'Capricorn') cancellations.push('Mars exalted in 7th');
-    if (chart.mars.sign === chart.jupiter.sign) cancellations.push('Mars conjunct Jupiter');
-    if (chart.mars.sign === chart.moon.sign) cancellations.push('Mars conjunct Moon');
-    if (getDignity('Mars', chart.mars.sign) === 'Exalted') cancellations.push('Mars exalted');
-
-    cancellation = cancellations.length > 0
-      ? `Mitigated: ${cancellations.join('; ')}`
-      : 'Active Manglik factors present without standard classical cancellation';
-  }
-
-  return { isManglik, marsHouseFromLagna, marsHouseFromMoon, cancellation, severity };
+  const m = evaluateCanonicalManglik(chart);
+  return {
+    isManglik: m.isManglik,
+    marsHouseFromLagna: m.marsHouseFromLagna,
+    marsHouseFromMoon: m.marsHouseFromMoon,
+    cancellation: m.cancellation,
+    severity: m.severity,
+  };
 }
 
-// ─── 50+ Classical Vedic Yoga Detection Engine ──────────────────────────────
+// ─── Classical Vedic Yoga Detection Engine ───────────────────────────────────
 
-function detectYogas(chart: BirthChartData, planets: PlanetAnalysis[], houseLords: Record<number, string>): YogaResult[] {
+function detectYogas(
+  chart: BirthChartData,
+  planets: PlanetAnalysis[],
+  houseLords: Record<number, string>,
+): YogaResult[] {
   const yogas: YogaResult[] = [];
-  const lagnaSign = chart.ascendant.sign;
+  const lagnaSign = chart.ascendant.sign as Sign;
 
-  const signOf = (p: string) => planets.find((x) => x.planet === p)?.sign ?? '';
-  const houseOf = (p: string) => planets.find((x) => x.planet === p)?.house ?? 0;
-  const dignityOf = (p: string) => planets.find((x) => x.planet === p)?.dignity ?? 'Neutral';
+  const planetOf = (p: string) => planets.find((x) => x.planet === p);
+  const signOf = (p: string) => planetOf(p)?.sign ?? '';
+  const houseOf = (p: string) => planetOf(p)?.house ?? 0;
+  const dignityOf = (p: string) => planetOf(p)?.dignity ?? 'Neutral';
+  const isCombustOf = (p: string) => !!planetOf(p)?.isCombust;
 
-  // 1. Pancha Mahapurusha Yogas (Mars, Mercury, Jupiter, Venus, Saturn in Kendra in Own/Exalted sign)
+  const hasMutualSambandha = (p1: string, p2: string): boolean => {
+    if (!p1 || !p2) return false;
+    if (p1 === p2) return true;
+    const s1 = signOf(p1);
+    const s2 = signOf(p2);
+    if (!s1 || !s2) return false;
+    if (s1 === s2) return true; // Conjunction
+    if (doesPlanetAspectSign(p1, s1, s2) && doesPlanetAspectSign(p2, s2, s1)) return true; // Mutual aspect
+    // Sign exchange (Parivartana)
+    const lord1SignOwned = Object.entries(SIGN_LORDS).filter(([, l]) => l === p1).map(([sg]) => sg);
+    const lord2SignOwned = Object.entries(SIGN_LORDS).filter(([, l]) => l === p2).map(([sg]) => sg);
+    if (lord1SignOwned.includes(s2) && lord2SignOwned.includes(s1)) return true;
+    return false;
+  };
+
+  // 1. Pancha Mahapurusha Yogas
   const mahapurusha = [
-    { planet: 'Mars', yoga: 'Ruchaka Yoga', desc: 'Mars in Kendra in Aries, Scorpio, or Capricorn. Grants exceptional courage, leadership, stamina, and administrative prowess.' },
-    { planet: 'Mercury', yoga: 'Bhadra Yoga', desc: 'Mercury in Kendra in Gemini or Virgo. Grants sharp intellect, versatile eloquence, business acumen, and academic brilliance.' },
-    { planet: 'Jupiter', yoga: 'Hamsa Yoga', desc: 'Jupiter in Kendra in Cancer, Sagittarius, or Pisces. Bestows profound wisdom, righteousness, spiritual dignity, and high public respect.' },
-    { planet: 'Venus', yoga: 'Malavya Yoga', desc: 'Venus in Kendra in Taurus, Libra, or Pisces. Grants refined aesthetic taste, marital grace, artistic success, and luxurious prosperity.' },
-    { planet: 'Saturn', yoga: 'Sasa Yoga', desc: 'Saturn in Kendra in Libra, Capricorn, or Aquarius. Grants formidable perseverance, authority over masses, organizational power, and lasting wealth.' },
+    { planet: 'Mars', yoga: 'Ruchaka Yoga', desc: 'Mars in Kendra in Aries, Scorpio, or Capricorn. Grants courage, leadership, stamina, and administrative strength.' },
+    { planet: 'Mercury', yoga: 'Bhadra Yoga', desc: 'Mercury in Kendra in Gemini or Virgo. Grants sharp intellect, clear speech, business sense, and learning.' },
+    { planet: 'Jupiter', yoga: 'Hamsa Yoga', desc: 'Jupiter in Kendra in Cancer, Sagittarius, or Pisces. Bestows wisdom, fairness, spiritual dignity, and respect.' },
+    { planet: 'Venus', yoga: 'Malavya Yoga', desc: 'Venus in Kendra in Taurus, Libra, or Pisces. Grants aesthetic sense, happy relationships, creativity, and comfort.' },
+    { planet: 'Saturn', yoga: 'Sasa Yoga', desc: 'Saturn in Kendra in Libra, Capricorn, or Aquarius. Grants patience, organizational authority, and lasting stability.' },
   ];
 
   for (const m of mahapurusha) {
     const h = houseOf(m.planet);
     const d = dignityOf(m.planet);
     if (KENDRA.includes(h) && (d === 'Exalted' || d === 'Own Sign' || d === 'Moolatrikona')) {
+      const combust = isCombustOf(m.planet);
       yogas.push({
         name: m.yoga,
-        description: m.desc,
-        strength: d === 'Exalted' ? 'Strong' : 'Strong',
-        confidence: 95,
+        description: combust ? `${m.desc} (Note: slightly softened by closeness to the Sun.)` : m.desc,
+        strength: combust ? 'Moderate' : 'Strong',
+        confidence: combust ? 72 : 95,
       });
     }
   }
@@ -140,140 +146,158 @@ function detectYogas(chart: BirthChartData, planets: PlanetAnalysis[], houseLord
   const jupHouse = houseOf('Jupiter');
   const kendraFromMoon = ((jupHouse - moonHouse + 12) % 12) + 1;
   if ([1, 4, 7, 10].includes(kendraFromMoon)) {
-    const isJupStrong = dignityOf('Jupiter') !== 'Debilitated';
+    const isJupStrong = dignityOf('Jupiter') !== 'Debilitated' && !isCombustOf('Jupiter');
     yogas.push({
       name: 'Gaja Kesari Yoga',
-      description: `Jupiter is in Kendra (${kendraFromMoon}th position) from Moon. Bestows mental nobility, wisdom, societal reputation, and protection against hardships.`,
+      description: `Jupiter is in Kendra (${kendraFromMoon}th position) from Moon. Bestows wisdom, social respect, and resilience in hardships.`,
       strength: isJupStrong ? 'Strong' : 'Moderate',
       confidence: isJupStrong ? 90 : 70,
     });
   }
 
-  // 3. Budhaditya Yoga (Sun + Mercury in same house)
+  // 3. Budhaditya Yoga (Sun + Mercury in same sign — checks severe combustion)
   if (signOf('Sun') === signOf('Mercury')) {
-    const isMercGood = dignityOf('Mercury') !== 'Debilitated';
+    const comb = checkCombustion(chart.mercury.longitude, chart.sun.longitude, 'Mercury', !!chart.mercury.isRetrograde);
+    const isMercGood = dignityOf('Mercury') !== 'Debilitated' && !comb.severelyCombust;
     yogas.push({
       name: 'Budhaditya Yoga',
-      description: `Sun and Mercury are conjunct in ${signOf('Sun')} (${houseOf('Sun')}th House). Bestows intellectual brilliance, sharp administrative skill, and professional communication talents.`,
-      strength: isMercGood ? 'Strong' : 'Moderate',
-      confidence: isMercGood ? 85 : 60,
+      description: comb.severelyCombust
+        ? `Sun and Mercury share ${signOf('Sun')} (${houseOf('Sun')}th House), though Mercury is very close to the Sun (${comb.distance}°), giving quick thinking that benefits from calm focus.`
+        : `Sun and Mercury combine clearly in ${signOf('Sun')} (${houseOf('Sun')}th House). Bestows analytical clarity, communication skill, and practical intelligence.`,
+      strength: comb.severelyCombust ? 'Weak' : isMercGood ? 'Strong' : 'Moderate',
+      confidence: comb.severelyCombust ? 55 : isMercGood ? 85 : 68,
     });
   }
 
-  // 4. Chandra-Mangal Yoga (Moon + Mars in same house or mutual 7th aspect)
+  // 4. Chandra-Mangal Yoga
   const marsHouse = houseOf('Mars');
   if (signOf('Moon') === signOf('Mars') || ((marsHouse - moonHouse + 12) % 12) === 6) {
     yogas.push({
       name: 'Chandra-Mangal Yoga',
-      description: 'Moon and Mars form an auspicious combination. Inspires dynamic enterprise, financial resourcefulness, and self-made wealth.',
-      strength: 'Strong',
+      description: 'Moon and Mars form an active combination. Inspires enterprise, financial drive, and self-made progress.',
+      strength: dignityOf('Mars') === 'Debilitated' || dignityOf('Moon') === 'Debilitated' ? 'Moderate' : 'Strong',
       confidence: 85,
     });
   }
 
-  // 5. Dharma-Karmadhipati Raja Yoga (9th Lord + 10th Lord combination)
+  // 5. Dharma-Karmadhipati Raja Yoga (true Sambandha or single Yogakaraka in Kendra/Trikona)
   const lord9 = houseLords[9];
   const lord10 = houseLords[10];
-  if (lord9 && lord10) {
-    const sign9 = signOf(lord9);
-    const sign10 = signOf(lord10);
-    const house9 = houseOf(lord9);
-    const house10 = houseOf(lord10);
-    if (sign9 === sign10 || (KENDRA.includes(house9) && KENDRA.includes(house10)) || (TRIKONA.includes(house9) && KENDRA.includes(house10))) {
-      yogas.push({
-        name: 'Dharma-Karmadhipati Raja Yoga',
-        description: `9th lord (${lord9}) and 10th lord (${lord10}) form a premier Raja Yoga connecting destiny and career for supreme leadership and social influence.`,
-        strength: 'Strong',
-        confidence: 95,
-      });
-    }
+  const yogakaraka = YOGAKARAKA_BY_LAGNA[lagnaSign];
+  if (yogakaraka && (KENDRA.includes(houseOf(yogakaraka)) || TRIKONA.includes(houseOf(yogakaraka)))) {
+    yogas.push({
+      name: `Dharma-Karmadhipati Raja Yoga (${yogakaraka} Yogakaraka)`,
+      description: `${yogakaraka} rules both a Kendra and Trikona for ${lagnaSign} Lagna and sits well-placed in House ${houseOf(yogakaraka)}, uniting luck and career rise.`,
+      strength: dignityOf(yogakaraka) === 'Debilitated' ? 'Moderate' : 'Strong',
+      confidence: 92,
+    });
+  } else if (lord9 && lord10 && lord9 !== lord10 && hasMutualSambandha(lord9, lord10)) {
+    yogas.push({
+      name: 'Dharma-Karmadhipati Raja Yoga',
+      description: `9th lord (${lord9}) and 10th lord (${lord10}) form a direct Raja Yoga link between fortune and career.`,
+      strength: 'Strong',
+      confidence: 95,
+    });
   }
 
-  // 6. Lakshmi Yoga (9th Lord strong and in Kendra/Trikona + Venus strong)
+  // 6. Lakshmi Yoga
   const venusDignity = dignityOf('Venus');
   const lord9Dignity = dignityOf(lord9);
-  if (TRIKONA.includes(houseOf(lord9)) && (lord9Dignity === 'Exalted' || lord9Dignity === 'Own Sign' || lord9Dignity === 'Moolatrikona') && (venusDignity === 'Exalted' || venusDignity === 'Own Sign')) {
+  if (
+    TRIKONA.includes(houseOf(lord9)) &&
+    ['Exalted', 'Own Sign', 'Moolatrikona'].includes(lord9Dignity) &&
+    ['Exalted', 'Own Sign', 'Moolatrikona'].includes(venusDignity)
+  ) {
     yogas.push({
       name: 'Lakshmi Yoga',
-      description: '9th lord and Venus are exceedingly dignified in auspicious houses, blessing the native with sustained prosperity, virtuous conduct, and worldly happiness.',
+      description: '9th lord and Venus are both strong in auspicious placements, supporting steady prosperity and goodwill.',
       strength: 'Strong',
       confidence: 90,
     });
   }
 
-  // 7. Saraswati Yoga (Jupiter, Venus, Mercury in Kendra/Trikona/2nd in strength)
+  // 7. Saraswati Yoga (Jupiter, Venus, Mercury in 1,2,4,5,7,9,10 AND at least 2 dignified)
   const jupH = houseOf('Jupiter');
   const venH = houseOf('Venus');
   const merH = houseOf('Mercury');
   const validHouses = [1, 2, 4, 5, 7, 9, 10];
-  if (validHouses.includes(jupH) && validHouses.includes(venH) && validHouses.includes(merH)) {
+  const strongCount = ['Jupiter', 'Venus', 'Mercury'].filter((p) =>
+    ['Exalted', 'Own Sign', 'Moolatrikona', 'Friend'].includes(dignityOf(p)),
+  ).length;
+  if (validHouses.includes(jupH) && validHouses.includes(venH) && validHouses.includes(merH) && strongCount >= 2) {
     yogas.push({
       name: 'Saraswati Yoga',
-      description: 'Jupiter, Venus, and Mercury are positioned in Kendra/Trikona/2nd houses. Endows genius in creative arts, literature, higher sciences, or scholarly eloquence.',
-      strength: 'Strong',
-      confidence: 90,
+      description: 'Jupiter, Venus, and Mercury occupy favorable houses with solid strength, supporting learning, arts, wisdom, and eloquence.',
+      strength: strongCount === 3 ? 'Strong' : 'Moderate',
+      confidence: strongCount === 3 ? 92 : 80,
     });
   }
 
-  // 8. Vipareeta Raja Yogas (Dusthana lords in Dusthanas without benefic aspect)
+  // 8. Vipareeta Raja Yogas
   const lord6 = houseLords[6];
   const lord8 = houseLords[8];
   const lord12 = houseLords[12];
-
   if (lord6 && DUSTHANA.includes(houseOf(lord6)) && houseOf(lord6) !== 6) {
     yogas.push({
       name: 'Harsha Vipareeta Raja Yoga',
-      description: `6th lord (${lord6}) placed in ${houseOf(lord6)}th Dusthana. Grants victory over rivals, invulnerability to health challenges, and triumph through adversity.`,
+      description: `6th lord (${lord6}) in House ${houseOf(lord6)} builds resilience, helping overcome competition and recover from setbacks.`,
       strength: 'Moderate',
       confidence: 80,
     });
   }
-
   if (lord8 && DUSTHANA.includes(houseOf(lord8)) && houseOf(lord8) !== 8) {
     yogas.push({
       name: 'Sarala Vipareeta Raja Yoga',
-      description: `8th lord (${lord8}) placed in ${houseOf(lord8)}th Dusthana. Bestows longevity, fearlessness, sudden windfall gains, and power in crisis management.`,
+      description: `8th lord (${lord8}) in House ${houseOf(lord8)} grants calm courage during life changes and hidden support.`,
       strength: 'Moderate',
       confidence: 80,
     });
   }
-
   if (lord12 && DUSTHANA.includes(houseOf(lord12)) && houseOf(lord12) !== 12) {
     yogas.push({
       name: 'Vimala Vipareeta Raja Yoga',
-      description: `12th lord (${lord12}) placed in ${houseOf(lord12)}th Dusthana. Bestows financial independence, high ethical integrity, and spiritual freedom.`,
+      description: `12th lord (${lord12}) in House ${houseOf(lord12)} promotes financial independence and wise control of expenses.`,
       strength: 'Moderate',
       confidence: 80,
     });
   }
 
-  // 9. Neechabhanga Raja Yoga (Debilitation Cancellation)
+  // 9. Neechabhanga Raja Yoga (Multi-condition)
   for (const p of planets) {
     if (p.dignity === 'Debilitated') {
-      const planetSign = p.sign;
-      const debLord = SIGN_LORDS[planetSign as Sign];
+      const debSign = p.sign as Sign;
+      const debLord = SIGN_LORDS[debSign];
+      const exaltSignOfDebSign = Object.entries(EXALTATION).find(([, v]) => v.sign === debSign)?.[0];
       const debLordHouse = houseOf(debLord);
-      const debLordDignity = dignityOf(debLord);
+      const debLordDig = dignityOf(debLord);
+      const exaltLordInKendra = exaltSignOfDebSign ? KENDRA.includes(houseOf(exaltSignOfDebSign)) : false;
+      const debLordFromMoon = ((houseOf(debLord) - moonHouse + 12) % 12) + 1;
 
-      if (KENDRA.includes(debLordHouse) || debLordDignity === 'Exalted' || debLordDignity === 'Own Sign') {
+      if (
+        KENDRA.includes(debLordHouse) ||
+        KENDRA.includes(debLordFromMoon) ||
+        debLordDig === 'Exalted' ||
+        debLordDig === 'Own Sign' ||
+        exaltLordInKendra
+      ) {
         yogas.push({
           name: `Neechabhanga Raja Yoga (${p.planet})`,
-          description: `Debilitation of ${p.planet} in ${planetSign} is cancelled into a powerful Raja Yoga because sign lord ${debLord} is situated in Kendra/Exaltation. Converts initial struggle into grand success.`,
+          description: `${p.planet}'s challenging placement in ${debSign} is balanced and turned into growth through supportive planetary lords.`,
           strength: 'Strong',
-          confidence: 90,
+          confidence: 88,
         });
       }
     }
   }
 
-  // 10. Amala Yoga (Benefic in 10th from Lagna or Moon)
+  // 10. Amala Yoga
   const beneficPlanets = ['Jupiter', 'Venus', 'Mercury'];
   for (const b of beneficPlanets) {
     if (houseOf(b) === 10 || ((houseOf(b) - moonHouse + 12) % 12) === 9) {
       yogas.push({
         name: `Amala Yoga (${b})`,
-        description: `Benefic planet ${b} occupies the 10th house of career/public life. Grants an unblemished reputation, benevolent authority, and professional honor.`,
-        strength: 'Strong',
+        description: `Helpful planet ${b} influences the 10th house of work and public image, supporting honest reputation and career goodwill.`,
+        strength: dignityOf(b) === 'Debilitated' ? 'Moderate' : 'Strong',
         confidence: 85,
       });
       break;
@@ -285,51 +309,88 @@ function detectYogas(chart: BirthChartData, planets: PlanetAnalysis[], houseLord
   const secondSign = SIGNS[(moonSignIdx + 1) % 12];
   const twelfthSign = SIGNS[(moonSignIdx + 11) % 12];
   const checkGrahas = ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
-
   const hasIn2nd = checkGrahas.filter((g) => signOf(g) === secondSign);
   const hasIn12th = checkGrahas.filter((g) => signOf(g) === twelfthSign);
 
   if (hasIn2nd.length > 0 && hasIn12th.length > 0) {
     yogas.push({
       name: 'Durudhara Yoga',
-      description: `Planets flank the Moon in both 2nd (${hasIn2nd.join(', ')}) and 12th (${hasIn12th.join(', ')}). Bestows balanced emotional intelligence, abundant wealth, and versatile comforts.`,
+      description: `Planets surround the Moon (${hasIn2nd.join(', ')} ahead; ${hasIn12th.join(', ')} behind), bringing emotional steadiness and practical resources.`,
       strength: 'Strong',
       confidence: 85,
     });
   } else if (hasIn2nd.length > 0) {
     yogas.push({
       name: 'Sunapha Yoga',
-      description: `Planets (${hasIn2nd.join(', ')}) situated in the 2nd house from Moon. Bestows self-acquired riches, intelligence, and a joyful disposition.`,
+      description: `${hasIn2nd.join(', ')} in the 2nd house from Moon supports self-earned income and practical intelligence.`,
       strength: 'Moderate',
       confidence: 80,
     });
   } else if (hasIn12th.length > 0) {
     yogas.push({
       name: 'Anapha Yoga',
-      description: `Planets (${hasIn12th.join(', ')}) situated in the 12th house from Moon. Bestows self-respect, good physical health, and broad-minded generous character.`,
+      description: `${hasIn12th.join(', ')} in the 12th house from Moon supports self-respect, good health, and generosity.`,
       strength: 'Moderate',
       confidence: 80,
     });
   }
 
-  // 12. Dhana Yogas (2nd, 11th, 5th, 9th lord connections)
+  // 12. Dhana Yogas (1, 2, 5, 9, 11 lord connections)
   const lord1 = houseLords[1];
   const lord2 = houseLords[2];
   const lord5 = houseLords[5];
   const lord11 = houseLords[11];
-  if (lord2 && lord11 && signOf(lord2) === signOf(lord11)) {
+  if (lord2 && lord11 && hasMutualSambandha(lord2, lord11)) {
     yogas.push({
-      name: 'Dhana Yoga (2nd & 11th Lords Conjunction)',
-      description: `Wealth lord (${lord2}) and Gain lord (${lord11}) combine to generate exceptional capacity for wealth accumulation and prosperity.`,
+      name: 'Dhana Yoga (2nd & 11th Lords)',
+      description: `Wealth lord (${lord2}) and Gains lord (${lord11}) connect directly, strengthening earning and saving potential.`,
       strength: 'Strong',
       confidence: 90,
     });
+  } else if (lord5 && lord9 && lord5 !== lord9 && hasMutualSambandha(lord5, lord9)) {
+    yogas.push({
+      name: 'Dhana Yoga (5th & 9th Lords)',
+      description: `5th lord (${lord5}) and 9th lord (${lord9}) link luck and wisdom for long-term prosperity.`,
+      strength: 'Strong',
+      confidence: 88,
+    });
+  } else if (lord1 && lord2 && lord1 !== lord2 && hasMutualSambandha(lord1, lord2)) {
+    yogas.push({
+      name: 'Dhana Yoga (Lagna & 2nd Lord)',
+      description: `1st lord (${lord1}) and 2nd lord (${lord2}) unite personal effort with steady savings.`,
+      strength: 'Moderate',
+      confidence: 84,
+    });
+  }
+
+  // 13. Parivartana Yoga (Sign Exchange)
+  for (let hA = 1; hA <= 12; hA++) {
+    const lA = houseLords[hA];
+    const sA = signOf(lA);
+    const lASign = SIGNS[(signIndex(lagnaSign) + hA - 1) % 12];
+    const hB = houseDistance(lagnaSign, sA);
+    if (hB <= hA) continue;
+    const lB = houseLords[hB];
+    if (!lA || !lB || lA === lB) continue;
+    const sB = signOf(lB);
+    if (sB === lASign) {
+      const hasDusthana = DUSTHANA.includes(hA) || DUSTHANA.includes(hB);
+      const kind = hasDusthana ? 'Dainya Parivartana Yoga' : 'Maha Parivartana Yoga';
+      yogas.push({
+        name: `${kind} (Houses ${hA} ↔ ${hB})`,
+        description: hasDusthana
+          ? `${lA} and ${lB} exchange signs between Houses ${hA} and ${hB}, asking for extra patience before results stabilize.`
+          : `${lA} and ${lB} exchange signs between auspicious Houses ${hA} and ${hB}, mutually strengthening both life areas.`,
+        strength: hasDusthana ? 'Weak' : 'Strong',
+        confidence: 88,
+      });
+    }
   }
 
   return yogas;
 }
 
-// ─── House Lords & Life Area Scoring ────────────────────────────────────────
+// ─── House Lords & Dynamic Life Area Scoring ────────────────────────────────
 
 function computeHouseLords(chart: BirthChartData): Record<number, string> {
   const ascIdx = signIndex(chart.ascendant.sign);
@@ -341,68 +402,116 @@ function computeHouseLords(chart: BirthChartData): Record<number, string> {
   return lords;
 }
 
+function clampRating(val: number): number {
+  return Math.max(1, Math.min(5, Math.round(val)));
+}
+
+function strengthDelta(strength?: PlanetStrength): number {
+  if (!strength) return 0;
+  if (strength.compositeScore >= 75) return 1.0;
+  if (strength.compositeScore >= 60) return 0.5;
+  if (strength.compositeScore <= 35) return -0.9;
+  if (strength.compositeScore <= 45) return -0.4;
+  return 0;
+}
+
 function computeRatingsAndConfidence(
+  chart: BirthChartData,
   planets: PlanetAnalysis[],
+  strengths: PlanetStrength[],
   yogas: YogaResult[],
   houseLords: Record<number, string>,
+  options?: { timeAssumed?: boolean; navamsaScore?: number; dashamsaScore?: number },
 ): { ratings: Record<string, number>; confidenceScores: Record<string, number> } {
-  const baseRatings = {
-    career: 3,
-    wealth: 3,
-    marriage: 3,
-    health: 3,
-    intellect: 3,
-    spirituality: 3,
-  };
+  const strOf = (name: string) => strengths.find((s) => s.planet === name);
+  const planetOf = (name: string) => planets.find((p) => p.planet === name);
 
-  const confidence = {
-    career: 80,
-    wealth: 80,
-    marriage: 80,
-    health: 80,
-    intellect: 85,
-    spirituality: 80,
-  };
-
-  // Evaluate Career (10th house & 10th lord)
-  const lord10 = houseLords[10];
-  const lord10Dignity = planets.find((p) => p.planet === lord10)?.dignity;
-  if (lord10Dignity === 'Exalted' || lord10Dignity === 'Own Sign') baseRatings.career += 1.5;
-  if (yogas.some((y) => y.name.includes('Raja Yoga') || y.name.includes('Bhadra') || y.name.includes('Hamsa') || y.name.includes('Amala'))) baseRatings.career += 0.5;
-
-  // Evaluate Wealth (2nd & 11th houses)
+  const lord1 = houseLords[1];
   const lord2 = houseLords[2];
+  const lord4 = houseLords[4];
+  const lord5 = houseLords[5];
+  const lord6 = houseLords[6];
+  const lord7 = houseLords[7];
+  const lord8 = houseLords[8];
+  const lord9 = houseLords[9];
+  const lord10 = houseLords[10];
   const lord11 = houseLords[11];
-  const lord2Dignity = planets.find((p) => p.planet === lord2)?.dignity;
-  if (lord2Dignity === 'Exalted' || lord2Dignity === 'Own Sign') baseRatings.wealth += 1;
-  if (yogas.some((y) => y.name.includes('Dhana Yoga') || y.name.includes('Lakshmi') || y.name.includes('Chandra-Mangal'))) baseRatings.wealth += 1;
 
-  // Evaluate Marriage (7th house & Venus)
-  const venusDignity = planets.find((p) => p.planet === 'Venus')?.dignity;
-  if (venusDignity === 'Exalted' || venusDignity === 'Own Sign') baseRatings.marriage += 1;
-  if (venusDignity === 'Debilitated') baseRatings.marriage -= 1;
+  // Career (10th lord + Saturn + Sun + D10 + Raja/Amala Yogas)
+  let career = 3.0 + strengthDelta(strOf(lord10)) + 0.5 * strengthDelta(strOf('Sun')) + 0.5 * strengthDelta(strOf('Saturn'));
+  if (options?.dashamsaScore) career += (options.dashamsaScore - 3) * 0.45;
+  if (yogas.some((y) => /Raja Yoga|Bhadra|Hamsa|Amala|Ruchaka|Sasa/i.test(y.name))) career += 0.6;
 
-  // Normalize ratings between 1 and 5
-  const ratings: Record<string, number> = {};
-  for (const [k, v] of Object.entries(baseRatings)) {
-    ratings[k] = Math.max(1, Math.min(5, Math.round(v)));
-  }
+  // Wealth (2nd + 11th lords + Jupiter + Venus + Dhana/Lakshmi Yogas)
+  let wealth = 3.0 + 0.7 * strengthDelta(strOf(lord2)) + 0.7 * strengthDelta(strOf(lord11)) + 0.5 * strengthDelta(strOf('Jupiter'));
+  if (yogas.some((y) => /Dhana Yoga|Lakshmi|Chandra-Mangal|Durudhara/i.test(y.name))) wealth += 0.6;
 
-  return { ratings, confidenceScores: confidence };
+  // Marriage (7th lord + Venus + Jupiter + D9)
+  let marriage = 3.0 + 0.8 * strengthDelta(strOf(lord7)) + 0.7 * strengthDelta(strOf('Venus'));
+  if (options?.navamsaScore) marriage += (options.navamsaScore - 3) * 0.45;
+  if (yogas.some((y) => /Malavya/i.test(y.name))) marriage += 0.5;
+
+  // Health (1st lord + Sun + Moon + 6th/8th house pressure)
+  let health = 3.0 + strengthDelta(strOf(lord1)) + 0.5 * strengthDelta(strOf('Sun')) + 0.5 * strengthDelta(strOf('Moon'));
+  if (DUSTHANA.includes(planetOf(lord1)?.house ?? 1)) health -= 0.6;
+  if (planetOf(lord6)?.dignity === 'Debilitated' || planetOf(lord8)?.dignity === 'Debilitated') health -= 0.3;
+
+  // Intellect & Education (5th lord + 4th lord + Mercury + Jupiter + Saraswati/Budhaditya)
+  let intellect = 3.0 + 0.7 * strengthDelta(strOf(lord5)) + 0.4 * strengthDelta(strOf(lord4)) + 0.7 * strengthDelta(strOf('Mercury'));
+  if (yogas.some((y) => /Saraswati|Budhaditya|Bhadra|Gaja Kesari/i.test(y.name) && y.strength !== 'Weak')) intellect += 0.6;
+
+  // Spirituality & Inner Peace (9th lord + Jupiter + Ketu + Moon)
+  let spirituality = 3.0 + 0.7 * strengthDelta(strOf(lord9)) + 0.6 * strengthDelta(strOf('Jupiter')) + 0.4 * strengthDelta(strOf('Ketu'));
+  if (yogas.some((y) => /Hamsa|Gaja Kesari|Vimala/i.test(y.name))) spirituality += 0.5;
+
+  const ratings: Record<string, number> = {
+    career: clampRating(career),
+    wealth: clampRating(wealth),
+    marriage: clampRating(marriage),
+    health: clampRating(health),
+    intellect: clampRating(intellect),
+    spirituality: clampRating(spirituality),
+  };
+
+  // Confidence reflects birth-time certainty and ascendant cusp proximity
+  const timePenalty = options?.timeAssumed ? 24 : 0;
+  const sandhiPenalty = chart.ascendant.isRashiSandhi ? 12 : 0;
+  const baseConf = Math.max(52, 92 - timePenalty - sandhiPenalty);
+  const moonConf = Math.max(65, 94 - (options?.timeAssumed ? 10 : 0) - (chart.moon.isRashiSandhi ? 8 : 0));
+
+  const confidenceScores: Record<string, number> = {
+    career: baseConf,
+    wealth: baseConf,
+    marriage: Math.max(55, baseConf - 2),
+    health: baseConf,
+    intellect: moonConf,
+    spirituality: moonConf,
+  };
+
+  return { ratings, confidenceScores };
 }
 
 // ─── Public API: Analyze Chart ──────────────────────────────────────────────
 
-export function analyzeChart(chart: BirthChartData): ChartAnalysis {
+export function analyzeChart(
+  chart: BirthChartData,
+  options?: { timeAssumed?: boolean; navamsaScore?: number; dashamsaScore?: number },
+): ChartAnalysis {
+  const strengths = computeAllPlanetStrengths(chart);
   const planets: PlanetAnalysis[] = PLANET_KEYS.map((key) => {
     const data = chart[key] as PlanetPosition;
+    const label = PLANET_LABELS[key];
     const house = data.house || houseDistance(chart.ascendant.sign, data.sign);
+    const str = strengths.find((s) => s.planet === label);
     return {
-      planet: PLANET_LABELS[key],
+      planet: label,
       sign: data.sign,
       house,
-      dignity: getDignity(PLANET_LABELS[key], data.sign, data.degInSign),
+      bhavaHouse: data.bhavaHouse,
+      dignity: getDignity(label, data.sign, data.degInSign),
       isRetrograde: !!data.isRetrograde,
+      isCombust: !!str?.isCombust,
+      isRashiSandhi: !!data.isRashiSandhi,
       degree: data.degree,
       speed: data.speed,
     };
@@ -416,7 +525,6 @@ export function analyzeChart(chart: BirthChartData): ChartAnalysis {
   const trikonaPlanets = planets.filter((p) => TRIKONA.includes(p.house)).map((p) => p.planet);
   const dusthanaPlanets = planets.filter((p) => DUSTHANA.includes(p.house)).map((p) => p.planet);
 
-  // Remedies for afflicted planets
   const remedies: string[] = [];
   for (const p of planets) {
     if (p.dignity === 'Debilitated' || (DUSTHANA.includes(p.house) && !['Rahu', 'Ketu'].includes(p.planet))) {
@@ -424,12 +532,22 @@ export function analyzeChart(chart: BirthChartData): ChartAnalysis {
       if (r && r[0]) remedies.push(`${p.planet} (${p.dignity} in ${p.house}th House): ${r[0]}`);
     }
   }
+  if (remedies.length === 0) {
+    remedies.push('Maintain daily gratitude, honest speech, and kindness toward family and helpers.');
+  }
 
   const afflictedPlanets = planets
-    .filter((p) => p.dignity === 'Debilitated' || (DUSTHANA.includes(p.house) && !['Rahu', 'Ketu'].includes(p.planet)))
-    .map((p) => `${p.planet} (${p.dignity} in ${p.house}th House)`);
+    .filter((p) => p.dignity === 'Debilitated' || p.isCombust || (DUSTHANA.includes(p.house) && !['Rahu', 'Ketu'].includes(p.planet)))
+    .map((p) => `${p.planet} (${p.dignity}${p.isCombust ? ', Combust' : ''} in ${p.house}th House)`);
 
-  const { ratings, confidenceScores } = computeRatingsAndConfidence(planets, yogas, houseLords);
+  const { ratings, confidenceScores } = computeRatingsAndConfidence(
+    chart,
+    planets,
+    strengths,
+    yogas,
+    houseLords,
+    options,
+  );
 
   return {
     planets,

@@ -120,3 +120,18 @@
 .info {
   border-left: 4px solid #38bdf8;
 }
+
+@media (max-width: 480px) {
+  .toastContainer {
+    top: 0.85rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
+
+  .toast {
+    padding: 0.85rem 0.9rem;
+    border-radius: 14px;
+  }
+}

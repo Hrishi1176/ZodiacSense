@@ -1,25 +1,9 @@
 /**
- * Divisional Charts (Vargas / Shodashavarga) — 100% Authentic Parashari Computations.
- *
- * Implements classical Brihat Parashara Hora Shastra (BPHS) division rules:
- * - D1: Rashi (Natal Chart)
- * - D2: Hora (Wealth & Prosperity) - Parashari Odd/Even Sun/Moon rules
- * - D3: Drekkana (Siblings & Energy) - 1st (same), 2nd (5th), 3rd (9th)
- * - D4: Chaturthamsha (Fortune & Fixed Assets)
- * - D7: Saptamsha (Children & Progeny) - Odd (same sign), Even (7th sign)
- * - D9: Navamsha (Spouse, Dharma & Soul's Destiny) - Fire (Aries), Earth (Cap), Air (Libra), Water (Cancer)
- * - D10: Dashamsha (Career, Status & Profession) - Odd (same sign), Even (9th sign)
- * - D12: Dwadashamsha (Parents & Lineage) - Starts from same sign
- * - D16: Shodashamsha (Vehicles & General Happiness)
- * - D20: Vimshamsha (Spiritual Progress & Worship)
- * - D24: Chaturvimshamsha / Siddhamsa (Higher Learning & Knowledge)
- * - D27: Saptavimshamsha / Nakshatramsa (Strengths & Weaknesses)
- * - D30: Trimsamsha (Misfortunes & Hidden Challenges)
- * - D60: Shashtiamsha (Past Karma & Fine Destiny)
+ * Divisional Charts (Vargas) — Classical Brihat Parashara Hora Shastra (BPHS) rules.
  */
 
 import type { BirthChartData, PlanetPosition } from '@/lib/ephemeris';
-import { SIGNS, SIGN_LORDS, signIndex, houseDistance, getDignity, type Dignity, type Sign } from './constants';
+import { SIGNS, SIGN_LORDS, signIndex, houseDistance, getDignity, type Dignity } from './constants';
 
 export interface DivisionalPlanet {
   planet: string;
@@ -44,55 +28,44 @@ const PLANET_LABELS: Record<string, string> = {
   venus: 'Venus', jupiter: 'Jupiter', saturn: 'Saturn', rahu: 'Rahu', ketu: 'Ketu',
 };
 
-// ─── Classical Parashari Division Mapping Functions ─────────────────────────
-
 export function getNavamsaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const pada = Math.floor(degInSign / (30 / 9)); // 0 to 8
+  const pada = Math.floor(degInSign / (30 / 9));
 
-  // Fire signs (Aries 0, Leo 4, Sag 8): start from Aries (0)
-  // Earth signs (Taurus 1, Virgo 5, Cap 9): start from Capricorn (9)
-  // Air signs (Gemini 2, Libra 6, Aqua 10): start from Libra (6)
-  // Water signs (Cancer 3, Scorpio 7, Pisces 11): start from Cancer (3)
   const element = signIdx % 4;
   const startSign = element === 0 ? 0 : element === 1 ? 9 : element === 2 ? 6 : 3;
-  const navSignIdx = (startSign + pada) % 12;
-  return SIGNS[navSignIdx];
+  return SIGNS[(startSign + pada) % 12];
 }
 
 export function getDashamsaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const divIdx = Math.floor(degInSign / 3); // 10 divisions of 3°
+  const divIdx = Math.floor(degInSign / 3);
 
-  const isOdd = signIdx % 2 === 0; // 0-indexed: Aries is 0 (odd sign), Taurus is 1 (even sign)
-  const startSign = isOdd ? signIdx : (signIdx + 8) % 12; // Odd: same sign; Even: 9th sign
-  const d10SignIdx = (startSign + divIdx) % 12;
-  return SIGNS[d10SignIdx];
+  const isOdd = signIdx % 2 === 0;
+  const startSign = isOdd ? signIdx : (signIdx + 8) % 12;
+  return SIGNS[(startSign + divIdx) % 12];
 }
 
 export function getSaptamshaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const divIdx = Math.floor(degInSign / (30 / 7)); // 7 divisions
+  const divIdx = Math.floor(degInSign / (30 / 7));
 
-  const isOdd = signIdx % 2 === 0; // Odd sign: starts from same sign; Even: 7th sign
+  const isOdd = signIdx % 2 === 0;
   const startSign = isOdd ? signIdx : (signIdx + 6) % 12;
-  const d7SignIdx = (startSign + divIdx) % 12;
-  return SIGNS[d7SignIdx];
+  return SIGNS[(startSign + divIdx) % 12];
 }
 
 export function getDrekkanaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const decan = Math.floor(degInSign / 10); // 0, 1, 2
-
-  // 1st decan: same sign; 2nd decan: 5th sign; 3rd decan: 9th sign
+  const decan = Math.floor(degInSign / 10);
   const offset = decan === 0 ? 0 : decan === 1 ? 4 : 8;
   return SIGNS[(signIdx + offset) % 12];
 }
@@ -102,21 +75,15 @@ export function getHoraSign(longitude: number): string {
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
   const isOdd = signIdx % 2 === 0;
-
-  // Odd sign: 0-15° Sun (Leo), 15-30° Moon (Cancer)
-  // Even sign: 0-15° Moon (Cancer), 15-30° Sun (Leo)
-  if (isOdd) {
-    return degInSign < 15 ? 'Leo' : 'Cancer';
-  } else {
-    return degInSign < 15 ? 'Cancer' : 'Leo';
-  }
+  if (isOdd) return degInSign < 15 ? 'Leo' : 'Cancer';
+  return degInSign < 15 ? 'Cancer' : 'Leo';
 }
 
 export function getDwadashamshaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const divIdx = Math.floor(degInSign / 2.5); // 12 divisions of 2.5°
+  const divIdx = Math.floor(degInSign / 2.5);
   return SIGNS[(signIdx + divIdx) % 12];
 }
 
@@ -124,8 +91,7 @@ export function getChaturthamshaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const divIdx = Math.floor(degInSign / 7.5); // 4 divisions of 7.5°
-  // Starts from same, 4th, 7th, 10th
+  const divIdx = Math.floor(degInSign / 7.5);
   return SIGNS[(signIdx + divIdx * 3) % 12];
 }
 
@@ -133,11 +99,9 @@ export function getShashtiamshaSign(longitude: number): string {
   const norm = ((longitude % 360) + 360) % 360;
   const signIdx = Math.floor(norm / 30);
   const degInSign = norm - signIdx * 30;
-  const divIdx = Math.floor(degInSign / 0.5); // 60 divisions of 0.5°
+  const divIdx = Math.floor(degInSign / 0.5);
   return SIGNS[(signIdx + divIdx) % 12];
 }
-
-// ─── General Divisional Chart Builder ────────────────────────────────────────
 
 export function computeDivisionalChart(
   chart: BirthChartData,
@@ -166,11 +130,6 @@ export function computeDivisionalChart(
   return { name, division, ascendant: ascSign, planets, houses };
 }
 
-// ─── Pushkara & Vargottama Evaluation ───────────────────────────────────────
-
-/**
- * Check if a planet is Vargottama (same sign in D1 Rashi and D9 Navamsha).
- */
 export function getVargottamaPlanets(chart: BirthChartData): string[] {
   const vargottama: string[] = [];
   for (const key of PLANET_KEYS) {
@@ -183,17 +142,13 @@ export function getVargottamaPlanets(chart: BirthChartData): string[] {
   return vargottama;
 }
 
-/**
- * Check if a planet is in Pushkara Navamsha (highly auspicious planetary degree).
- */
 export function getPushkaraPlanets(chart: BirthChartData): string[] {
   const pushkara: string[] = [];
-  // Pushkara Navamsha pairs per sign element
   const pushkaraSigns: Record<number, number[]> = {
-    0: [6, 8],      // Fire signs: 7th (Libra) & 9th (Sagittarius) navamshas
-    1: [2, 4],      // Earth signs: 3rd (Pisces) & 5th (Taurus) navamshas
-    2: [5, 7],      // Air signs: 6th (Pisces) & 8th (Taurus) navamshas
-    3: [0, 2],      // Water signs: 1st (Cancer) & 3rd (Virgo) navamshas
+    0: [6, 8],
+    1: [2, 4],
+    2: [5, 7],
+    3: [0, 2],
   };
 
   for (const key of PLANET_KEYS) {
@@ -209,12 +164,10 @@ export function getPushkaraPlanets(chart: BirthChartData): string[] {
   return pushkara;
 }
 
-// ─── Divisional Strength Assessments ────────────────────────────────────────
-
-export function navamsaMarriageStrength(d9: DivisionalChart, chart: BirthChartData): {
+export function navamsaMarriageStrength(d9: DivisionalChart): {
   venusDignity: string;
   seventhLordDignity: string;
-  score: number; // 1 to 5
+  score: number;
 } {
   const venus = d9.planets.find((p) => p.planet === 'Venus');
   const d9AscIdx = signIndex(d9.ascendant);
@@ -239,7 +192,7 @@ export function dashamsaCareerStrength(d10: DivisionalChart): {
   sunDignity: string;
   tenthLordDignity: string;
   saturnDignity: string;
-  score: number; // 1 to 5
+  score: number;
 } {
   const sun = d10.planets.find((p) => p.planet === 'Sun');
   const saturn = d10.planets.find((p) => p.planet === 'Saturn');
@@ -263,8 +216,6 @@ export function dashamsaCareerStrength(d10: DivisionalChart): {
   };
 }
 
-// ─── Public API: Compute All Shodashavarga Charts ───────────────────────────
-
 export function computeAllDivisionalCharts(chart: BirthChartData): Record<string, DivisionalChart> {
   return {
     D1: computeDivisionalChart(chart, 'D1 (Rashi)', 1, (lon) => SIGNS[Math.floor(lon / 30) % 12]),
@@ -284,7 +235,7 @@ export function formatDivisionalChart(divChart: DivisionalChart): string {
     `=== ${divChart.name} ===`,
     `Ascendant: ${divChart.ascendant}`,
     ...divChart.planets.map(
-      (p) => `  ${p.planet}: ${p.sign} (${p.house}th House) - Dignity: ${p.dignity}${p.isRetrograde ? ' [R]' : ''}`
+      (p) => `  ${p.planet}: ${p.sign} (${p.house}th House) - Dignity: ${p.dignity}${p.isRetrograde ? ' [R]' : ''}`,
     ),
   ];
   return lines.join('\n');

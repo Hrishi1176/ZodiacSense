@@ -23,6 +23,15 @@ export const NAKSHATRA_NAMES = [
 
 export type NakshatraName = (typeof NAKSHATRA_NAMES)[number];
 
+export const YOGAKARAKA_BY_LAGNA: Partial<Record<Sign, string>> = {
+  Taurus: 'Saturn',
+  Cancer: 'Mars',
+  Leo: 'Mars',
+  Libra: 'Saturn',
+  Capricorn: 'Venus',
+  Aquarius: 'Venus',
+};
+
 export function signIndex(sign: string): number {
   const idx = SIGNS.indexOf(sign as Sign);
   return idx >= 0 ? idx : 0;
@@ -37,6 +46,19 @@ export function houseDistance(fromSign: string, toSign: string): number {
   const from = signIndex(fromSign);
   const to = signIndex(toSign);
   return ((to - from + 12) % 12) + 1;
+}
+
+/** Classical Parashari whole-sign drishti (aspects) cast by a planet. */
+export function getAspectDistances(planet: string): number[] {
+  if (planet === 'Mars') return [4, 7, 8];
+  if (planet === 'Jupiter' || planet === 'Rahu' || planet === 'Ketu') return [5, 7, 9];
+  if (planet === 'Saturn') return [3, 7, 10];
+  return [7];
+}
+
+export function doesPlanetAspectSign(planet: string, fromSign: string, targetSign: string): boolean {
+  const dist = houseDistance(fromSign, targetSign);
+  return getAspectDistances(planet).includes(dist);
 }
 
 // ─── Planetary Dignities (BPHS Standard) ─────────────────────────────────────
@@ -92,7 +114,7 @@ export const MOOLATRIKONA: Record<string, { sign: Sign; fromDeg: number; toDeg: 
 export function getDignity(planet: string, sign: string, degInSign = 15): Dignity {
   if (EXALTATION[planet]?.sign === sign) return 'Exalted';
   if (DEBILITATION[planet]?.sign === sign) return 'Debilitated';
-  
+
   const mt = MOOLATRIKONA[planet];
   if (mt && mt.sign === sign && degInSign >= mt.fromDeg && degInSign <= mt.toDeg) {
     return 'Moolatrikona';
@@ -172,7 +194,10 @@ export function getVarna(moonSign: string): number {
   return VARNA_BY_SIGN[moonSign as Sign] ?? 1;
 }
 
-export function varnaScore(boyMoonSign: string, girlMoonSign: string): number {
+export function varnaScore(boyMoonSign: string, girlMoonSign: string, neutralRole = false): number {
+  if (neutralRole) {
+    return Math.abs(getVarna(boyMoonSign) - getVarna(girlMoonSign)) <= 1 ? 1 : 0;
+  }
   return getVarna(boyMoonSign) >= getVarna(girlMoonSign) ? 1 : 0;
 }
 
@@ -241,7 +266,7 @@ export const YONI_BY_NAK: YoniAnimal[] = [
 const YONI_ENEMIES: [YoniAnimal, YoniAnimal][] = [
   ['Horse', 'Buffalo'], ['Elephant', 'Lion'], ['Sheep', 'Monkey'],
   ['Serpent', 'Mongoose'], ['Dog', 'Deer'], ['Cat', 'Rat'],
-  ['Cow', 'Tiger'], ['Buffalo', 'Horse'],
+  ['Cow', 'Tiger'],
 ];
 
 function yoniCompatibility(a: YoniAnimal, b: YoniAnimal): number {
@@ -266,13 +291,33 @@ export function yoniScore(boyNakIdx: number, girlNakIdx: number): { score: numbe
 
 // ─── Bhakoot Koot ─────────────────────────────────────────────────────────────
 
-export function bhakootScore(boyMoonSign: string, girlMoonSign: string): { score: number; distance: number; dosha: boolean } {
+export function bhakootScore(
+  boyMoonSign: string,
+  girlMoonSign: string,
+): { score: number; distance: number; dosha: boolean; cancelled: boolean; cancellationReason?: string } {
   const dist = houseDistance(girlMoonSign, boyMoonSign);
   const diff = Math.min(dist - 1, 12 - (dist - 1));
-  const doshaPairs = new Set([1, 5]); // 2/12 and 6/8 positions (diff 1 and 5)
-  const isNineFive = dist === 5 || dist === 9; // 5/9 position
-  const dosha = doshaPairs.has(diff) || isNineFive;
-  return { score: dosha ? 0 : 7, distance: dist, dosha };
+  const doshaPairs = new Set([1, 5]); // 2/12 and 6/8 positions
+  const isNineFive = dist === 5 || dist === 9;
+  const rawDosha = doshaPairs.has(diff) || isNineFive;
+
+  if (!rawDosha) {
+    return { score: 7, distance: dist, dosha: false, cancelled: false };
+  }
+
+  // Classical Bhakoot cancellation: same sign lord or mutual natural friendship between Moon lords
+  const lord1 = SIGN_LORDS[boyMoonSign as Sign];
+  const lord2 = SIGN_LORDS[girlMoonSign as Sign];
+  if (lord1 && lord2) {
+    if (lord1 === lord2) {
+      return { score: 7, distance: dist, dosha: false, cancelled: true, cancellationReason: `Same Moon sign lord (${lord1}) cancels Bhakoot Dosha` };
+    }
+    if (getNaturalFriendship(lord1, lord2) === 'Friend' && getNaturalFriendship(lord2, lord1) === 'Friend') {
+      return { score: 7, distance: dist, dosha: false, cancelled: true, cancellationReason: `Mutual friendship between Moon lords (${lord1} & ${lord2}) cancels Bhakoot Dosha` };
+    }
+  }
+
+  return { score: 0, distance: dist, dosha: true, cancelled: false };
 }
 
 // ─── Nadi Koot ────────────────────────────────────────────────────────────────
@@ -287,11 +332,54 @@ export const NADI_BY_NAK: Nadi[] = [
   'Adi', 'Madhya', 'Antya',
 ];
 
-export function nadiScore(boyNakIdx: number, girlNakIdx: number): { score: number; boyNadi: Nadi; girlNadi: Nadi; dosha: boolean } {
+export function nadiScore(
+  boyNakIdx: number,
+  girlNakIdx: number,
+  context?: { boyMoonSign?: string; girlMoonSign?: string; boyPada?: number; girlPada?: number },
+): { score: number; boyNadi: Nadi; girlNadi: Nadi; dosha: boolean; cancelled: boolean; cancellationReason?: string } {
   const boyNadi = NADI_BY_NAK[boyNakIdx];
   const girlNadi = NADI_BY_NAK[girlNakIdx];
-  const dosha = boyNadi === girlNadi;
-  return { score: dosha ? 0 : 8, boyNadi, girlNadi, dosha };
+  const sameNadi = boyNadi === girlNadi;
+  if (!sameNadi) {
+    return { score: 8, boyNadi, girlNadi, dosha: false, cancelled: false };
+  }
+
+  // Classical Nadi Dosha Bhanga (cancellation) rules:
+  // 1) Same Moon sign (Rashi) with different Nakshatras
+  if (context?.boyMoonSign && context?.girlMoonSign && context.boyMoonSign === context.girlMoonSign && boyNakIdx !== girlNakIdx) {
+    return {
+      score: 8,
+      boyNadi,
+      girlNadi,
+      dosha: false,
+      cancelled: true,
+      cancellationReason: `Same Moon sign (${context.boyMoonSign}) with different Nakshatras cancels Nadi Dosha`,
+    };
+  }
+  // 2) Same Nakshatra with different Moon signs
+  if (boyNakIdx === girlNakIdx && context?.boyMoonSign && context?.girlMoonSign && context.boyMoonSign !== context.girlMoonSign) {
+    return {
+      score: 8,
+      boyNadi,
+      girlNadi,
+      dosha: false,
+      cancelled: true,
+      cancellationReason: 'Same Nakshatra in different Moon signs cancels Nadi Dosha',
+    };
+  }
+  // 3) Same Nakshatra with different Padas (partial/accepted mitigation)
+  if (boyNakIdx === girlNakIdx && context?.boyPada && context?.girlPada && context.boyPada !== context.girlPada) {
+    return {
+      score: 4,
+      boyNadi,
+      girlNadi,
+      dosha: false,
+      cancelled: true,
+      cancellationReason: `Same Nakshatra in different Padas (${context.boyPada} vs ${context.girlPada}) mitigates Nadi Dosha`,
+    };
+  }
+
+  return { score: 0, boyNadi, girlNadi, dosha: true, cancelled: false };
 }
 
 // ─── House Themes & Planetary Remedies ────────────────────────────────────────
@@ -313,57 +401,57 @@ export const HOUSE_THEMES: Record<number, string> = {
 
 export const PLANET_REMEDIES: Record<string, string[]> = {
   Sun: [
-    'Offer water to the rising Sun (Surya Arghya) daily with Gayatri or Aditya Hridayam Stotra',
-    'Donate copper, wheat, jaggery, or ruby-colored items on Sundays',
+    'Offer water to the rising Sun daily with gratitude and honest conduct toward father and elders',
+    'Donate wheat, jaggery, or clean drinking water on Sundays',
     'Show deep respect to father, mentors, and elders',
-    'Wear authentic Ruby (Manikya) in gold on ring finger only if Sun is a functional benefic',
+    'Optional traditional belief: Ruby (Manikya) only if Sun is a functional benefic',
   ],
   Moon: [
-    'Chant "Om Som Somaya Namah" or recite Shiva Panchakshara Stotra on Mondays',
-    'Donate rice, milk, silver, white sweets, or water to travelers',
-    'Practice mindful breathing, meditation, and seek the blessings of mother',
-    'Wear natural Pearl (Moti) or Moonstone in silver on little finger',
+    'Practice 5 minutes of calm deep breathing and seek blessings from mother or elder women on Mondays',
+    'Donate rice, milk, water, or white food to people in need',
+    'Keep sleep schedule steady and avoid emotional decisions late at night',
+    'Optional traditional belief: Natural Pearl (Moti) or Moonstone',
   ],
   Mars: [
-    'Recite Hanuman Chalisa or Sundarkand every Tuesday',
-    'Donate red lentils (masoor dal), copper, or red flowers on Tuesdays',
-    'Channel physical energy through martial arts, gym, or sports rather than impulsive anger',
-    'Wear Red Coral (Moonga) in copper/gold on ring finger after verifying Manglik factors',
+    'Channel physical energy into daily exercise or walking and recite Hanuman Chalisa on Tuesdays',
+    'Donate red lentils (masoor dal) or food to helpers on Tuesdays',
+    'Pause for 10 seconds before replying during disagreements to avoid hasty anger',
+    'Optional traditional belief: Red Coral (Moonga) after verifying chart balance',
   ],
   Mercury: [
-    'Chant "Om Budhaya Namah" or recite Vishnu Sahasranama on Wednesdays',
-    'Donate green moong dal, green vegetables, or stationery to underprivileged students',
-    'Cultivate analytical writing, continuous learning, and clear transparent speech',
-    'Wear untreated Emerald (Panna) in gold/silver on little finger',
+    'Speak clearly and honestly; help students with books, pens, or learning on Wednesdays',
+    'Donate green vegetables or green moong dal on Wednesdays',
+    'Keep written notes for financial agreements and daily plans',
+    'Optional traditional belief: Emerald (Panna)',
   ],
   Jupiter: [
-    'Recite Guru Stotram or chant "Om Brihaspataye Namah" on Thursdays',
-    'Donate chana dal, turmeric, yellow cloth, or support spiritual schools/Gurus',
-    'Cultivate righteous conduct (Dharma), humility, and generosity',
-    'Wear natural Yellow Sapphire (Pukhraj) or Topaz in gold on index finger',
+    'Respect teachers and elders; share knowledge or donate yellow lentils/turmeric on Thursdays',
+    'Cultivate honesty, fairness, and patience in decisions',
+    'Support education or charitable kitchens whenever possible',
+    'Optional traditional belief: Yellow Sapphire (Pukhraj)',
   ],
   Venus: [
-    'Worship Goddess Lakshmi or chant Shri Suktam on Fridays',
-    'Donate white items (curd, sugar, ghee, silk clothing) on Fridays',
-    'Maintain artistic cleanliness, respect partner/women, and appreciate aesthetics',
-    'Wear natural Diamond or White Sapphire/Opal in silver/platinum on middle/index finger',
+    'Keep your living space clean, speak warmly with family, and donate white sweets or curd on Fridays',
+    'Practice fairness and gratitude in marriage and partnerships',
+    'Avoid impulse luxury spending during stressful days',
+    'Optional traditional belief: Opal or White Sapphire',
   ],
   Saturn: [
-    'Recite Hanuman Chalisa, Dasharatha Shani Stotra, or chant "Om Sham Shanicharaya Namah" on Saturdays',
-    'Donate mustard oil, black sesame seeds, iron, or black umbrellas to laborers/elderly',
-    'Cultivate discipline, perseverance, punctuality, and help underprivileged workers',
-    'Wear Blue Sapphire (Neelam) or Amethyst in silver only after trial and expert recommendation',
+    'Be punctual, treat workers and elderly people with kindness, and donate mustard oil or food on Saturdays',
+    'Cultivate steady daily discipline instead of shortcuts',
+    'Assist laborers or needy elders with essentials on Saturdays',
+    'Optional traditional belief: Blue Sapphire (Neelam) only after careful trial',
   ],
   Rahu: [
-    'Chant Durga Chalisa or "Om Bhram Bhreem Bhroum Sah Rahave Namah" on Saturdays/Wednesdays',
-    'Donate dark blankets, radish, or feed birds and stray animals',
-    'Stay grounded, avoid deceit/gambling, and practice clarity in worldly pursuits',
-    'Wear Hessonite Garnet (Gomed) in silver on middle finger if Rahu is well-placed in Kendra/Trikona',
+    'Stay grounded in daily routine, avoid gambling or risky shortcuts, and feed birds or stray animals',
+    'Donate blankets or warm meals to people in need on Saturdays',
+    'Double-check promises, contracts, and online offers before trusting',
+    'Optional traditional belief: Hessonite (Gomed)',
   ],
   Ketu: [
-    'Worship Lord Ganesha and recite Ganesha Atharvashirsha on Tuesdays',
-    'Feed stray dogs, donate sesame seeds or multi-colored blankets',
-    'Practice introspective meditation, non-attachment, and study spiritual philosophy',
-    'Wear Cat\'s Eye (Chrysoberyl) in silver on little/middle finger under guidance',
+    'Practice quiet meditation or gratitude each morning and feed stray dogs kindly on Tuesdays',
+    'Donate food or sesame seeds to charitable shelters',
+    'Focus on learning skills rather than worrying about past mistakes',
+    'Optional traditional belief: Cat\'s Eye (Lehsunia) under guidance',
   ],
 };

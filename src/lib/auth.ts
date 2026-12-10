@@ -1,9 +1,25 @@
-import { NextAuthOptions } from 'next-auth';
+import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { connectToDatabase } from './db';
 import User from '../models/User';
+
+function getAuthSecret(): string {
+  const envSecret = process.env.NEXTAUTH_SECRET?.trim();
+  if (envSecret) return envSecret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NEXTAUTH_SECRET environment variable is required in production.');
+  }
+  return 'dev_only_zodiacsense_secret_do_not_use_in_prod';
+}
+
+export interface SessionUserWithId {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -24,7 +40,7 @@ export const authOptions: NextAuthOptions = {
 
         await connectToDatabase();
 
-        const user = await User.findOne({ email: credentials.email.toLowerCase() });
+        const user = await User.findOne({ email: credentials.email.toLowerCase().trim() });
 
         if (!user || !user.password) {
           throw new Error('Invalid email or password');
@@ -49,13 +65,15 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       if (account?.provider === 'google') {
         try {
+          if (!user.email) return false;
           await connectToDatabase();
-          const existingUser = await User.findOne({ email: user.email?.toLowerCase() });
+          const email = user.email.toLowerCase().trim();
+          const existingUser = await User.findOne({ email });
 
           if (!existingUser) {
             const newUser = new User({
               name: user.name || 'Cosmic Seeker',
-              email: user.email?.toLowerCase(),
+              email,
               image: user.image,
               provider: 'google',
             });
@@ -66,8 +84,7 @@ export const authOptions: NextAuthOptions = {
           }
         } catch (error) {
           console.error('Error syncing Google user to DB:', error);
-          // Fallback to user email if DB sync fails
-          user.id = user.id || user.email || 'google_user';
+          return false;
         }
       }
       return true;
@@ -79,8 +96,8 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      if (session.user) {
-        (session.user as any).id = token.id as string;
+      if (session.user && token.id) {
+        (session.user as SessionUserWithId).id = token.id as string;
       }
       return session;
     },
@@ -91,5 +108,5 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: '/auth/login',
   },
-  secret: process.env.NEXTAUTH_SECRET || 'fallback_secret_zodiacsense',
+  secret: getAuthSecret(),
 };

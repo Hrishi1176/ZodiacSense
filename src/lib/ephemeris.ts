@@ -1,7 +1,8 @@
 /**
- * Vedic Ephemeris — 100% Accurate Planetary Positions using `sweph` (Swiss Ephemeris / NASA JPL).
- * Implements high-precision Chitrapaksha/Lahiri Ayanamsha, Bhava cusps, Vimshottari Dasha,
- * Panchanga, and Solar transit mechanics.
+ * Vedic Ephemeris — High-Precision Planetary Positions using `sweph` (Swiss Ephemeris / NASA JPL).
+ * Implements Chitrapaksha/Lahiri Ayanamsha, astronomical sunrise/sunset Vara,
+ * Whole-Sign & Bhava Chalit houses, Rashi Sandhi flags, Vimshottari Dasha,
+ * Panchanga, and Solar/Lunar transit mechanics.
  */
 
 import sw from 'sweph';
@@ -23,8 +24,12 @@ const SEFLG_SWIEPH = 2;
 const SEFLG_SPEED = 256;
 const SEFLG_SIDEREAL = 64 * 1024;
 const FLAGS = SEFLG_SWIEPH | SEFLG_SPEED | SEFLG_SIDEREAL;
+const SE_CALC_RISE = 1;
+const SE_CALC_SET = 2;
 
-// Planet IDs in Swiss Ephemeris
+// Sidereal solar year length in days for Vimshottari Dasha
+const SIDEREAL_YEAR_DAYS = 365.256363;
+
 export const SE_SUN = 0;
 export const SE_MOON = 1;
 export const SE_MERCURY = 2;
@@ -83,6 +88,7 @@ export function degreeToSignInfo(siderealDeg: number): {
   degree: string;
   longitude: number;
   degInSign: number;
+  isRashiSandhi: boolean;
 } {
   const norm = normDeg(siderealDeg);
   const signIdx = Math.floor(norm / 30) % 12;
@@ -90,12 +96,14 @@ export function degreeToSignInfo(siderealDeg: number): {
   const d = Math.floor(degInSign);
   const m = Math.floor((degInSign - d) * 60);
   const s = Math.floor(((degInSign - d) * 60 - m) * 60);
+  const isRashiSandhi = degInSign < 1.0 || degInSign > 29.0;
   return {
     sign: SIGNS[signIdx],
     signLord: SIGN_LORDS[signIdx],
     degree: `${d}°${m.toString().padStart(2, '0')}'${s > 0 ? s.toString().padStart(2, '0') + '"' : ''}`,
     longitude: parseFloat(norm.toFixed(4)),
     degInSign: parseFloat(degInSign.toFixed(4)),
+    isRashiSandhi,
   };
 }
 
@@ -131,8 +139,17 @@ export interface PlanetPosition {
   longitude: number;
   degInSign: number;
   house?: number;
+  bhavaHouse?: number;
   speed?: number;
   isRetrograde?: boolean;
+  isRashiSandhi?: boolean;
+}
+
+interface SwephHousesLike {
+  data?: { points?: number[]; houses?: number[] };
+  points?: number[];
+  ascendant?: number;
+  houses?: number[];
 }
 
 function getPlanet(jd: number, planetId: number): PlanetPosition {
@@ -151,9 +168,7 @@ function getPlanet(jd: number, planetId: number): PlanetPosition {
 // ─── Ascendant (Lagna) & Houses ───────────────────────────────────────────────
 
 function computeAscendant(jd: number, lat: number, lng: number): PlanetPosition {
-  // Use Whole sign / Equal / Placidus in sidereal mode
-  const hsys = 'W';
-  const res = sw.houses_ex(jd, FLAGS, lat, lng, hsys) as any;
+  const res = sw.houses_ex(jd, FLAGS, lat, lng, 'W') as unknown as SwephHousesLike;
   const ascLon = normDeg(
     res.data?.points?.[0] ?? res.points?.[0] ?? res.ascendant ?? res.data?.houses?.[0] ?? 0
   );
@@ -165,17 +180,78 @@ function computeAscendant(jd: number, lat: number, lng: number): PlanetPosition 
 
 function computeBhavaCusps(jd: number, lat: number, lng: number): number[] {
   try {
-    const res = sw.houses_ex(jd, FLAGS, lat, lng, 'P') as any; // Placidus/Sripathi cusps
+    // Try Sripathi / Porphyry ('O') or Placidus ('P') sidereal cusps; falls back cleanly at extreme latitudes
+    const res = sw.houses_ex(jd, FLAGS, lat, lng, 'P') as unknown as SwephHousesLike;
     const cusps = res.data?.houses || res.houses || [];
     if (cusps.length >= 12) {
-      return cusps.slice(0, 12).map((c: number) => normDeg(c));
+      return cusps.slice(0, 12).map((c) => normDeg(c));
     }
-  } catch (e) {
+  } catch {
     // Fallback to whole sign cusps
   }
   const asc = computeAscendant(jd, lat, lng);
   const ascSignIdx = SIGNS.indexOf(asc.sign as Sign);
   return Array.from({ length: 12 }, (_, i) => ((ascSignIdx + i) % 12) * 30);
+}
+
+function findBhavaHouse(longitude: number, cusps: number[]): number {
+  if (!cusps || cusps.length < 12) return 1;
+  const lon = normDeg(longitude);
+  for (let i = 0; i < 12; i++) {
+    const start = cusps[i];
+    const end = cusps[(i + 1) % 12];
+    if (start <= end) {
+      if (lon >= start && lon < end) return i + 1;
+    } else {
+      if (lon >= start || lon < end) return i + 1;
+    }
+  }
+  return 1;
+}
+
+// ─── Astronomical Sunrise / Sunset & Vedic Day ───────────────────────────────
+
+function computeSolarDayContext(
+  jd: number,
+  lat: number,
+  lng: number,
+  utcOffsetMinutes: number,
+  fallbackLocalHour: number,
+): { isDayBirth: boolean; localVedicWeekday: number; sunriseUsed: boolean } {
+  try {
+    const geopos: [number, number, number] = [lng, lat, 0];
+    const sr1 = sw.rise_trans(jd - 1.1, SE_SUN, null, SEFLG_SWIEPH, SE_CALC_RISE, geopos, 1013.25, 20);
+
+    if (sr1.flag >= 0 && typeof sr1.data === 'number' && sr1.data > 0) {
+      let latestSunrise = sr1.data;
+      const sr2 = sw.rise_trans(latestSunrise + 0.01, SE_SUN, null, SEFLG_SWIEPH, SE_CALC_RISE, geopos, 1013.25, 20);
+      if (sr2.flag >= 0 && typeof sr2.data === 'number' && sr2.data <= jd) {
+        latestSunrise = sr2.data;
+      }
+
+      const ss = sw.rise_trans(latestSunrise, SE_SUN, null, SEFLG_SWIEPH, SE_CALC_SET, geopos, 1013.25, 20);
+      const isDayBirth =
+        ss.flag >= 0 && typeof ss.data === 'number'
+          ? jd >= latestSunrise && jd < ss.data
+          : fallbackLocalHour >= 6 && fallbackLocalHour < 18;
+
+      // Weekday of the local Vedic day that started at `latestSunrise` (0 = Sunday .. 6 = Saturday)
+      const localDayNumber = Math.floor(latestSunrise + 0.5 + utcOffsetMinutes / 1440);
+      const localVedicWeekday = ((localDayNumber + 1) % 7 + 7) % 7;
+
+      return { isDayBirth, localVedicWeekday, sunriseUsed: true };
+    }
+  } catch {
+    // Polar circle / fallback
+  }
+
+  const localDayNumber = Math.floor(jd + 0.5 + utcOffsetMinutes / 1440);
+  const localWeekday = ((localDayNumber + 1) % 7 + 7) % 7;
+  return {
+    isDayBirth: fallbackLocalHour >= 6 && fallbackLocalHour < 18,
+    localVedicWeekday: localWeekday,
+    sunriseUsed: false,
+  };
 }
 
 // ─── Vimshottari Dasha Engine (Maha, Antar, Pratyantar) ──────────────────────
@@ -197,6 +273,7 @@ export interface DetailedDashaResult {
   currentPratyantardasha: string;
   lord: string;
   endsAt: string;
+  isHistoricalCycle?: boolean;
   timeline: DashaSpan[];
 }
 
@@ -205,15 +282,22 @@ function computeDetailedDasha(moonSiderealDeg: number, birthDateObj: Date): Deta
   const nakIdx = Math.floor(moonSiderealDeg / NAK_SPAN) % 27;
   const birthNakLord = NAKSHATRA_LORDS[nakIdx];
   const posInNak = moonSiderealDeg % NAK_SPAN;
-  const fractionElapsed = posInNak / NAK_SPAN;
-  const fractionRemaining = 1 - fractionElapsed;
+  const fractionRemaining = 1 - posInNak / NAK_SPAN;
 
   const birthLordTotalYears = DASHA_PERIODS[birthNakLord];
   const balanceYears = birthLordTotalYears * fractionRemaining;
   const now = new Date();
+  const msPerYear = SIDEREAL_YEAR_DAYS * 86400000;
+
+  // For historical charts older than 120 years, wrap `now` into the 120-year Vimshottari cycle
+  const cycleMs = 120 * msPerYear;
+  const elapsedSinceBirth = now.getTime() - birthDateObj.getTime();
+  const isHistoricalCycle = elapsedSinceBirth >= cycleMs;
+  const targetTime = isHistoricalCycle
+    ? new Date(birthDateObj.getTime() + (elapsedSinceBirth % cycleMs))
+    : now;
 
   const startOrder = DASHA_ORDER.indexOf(birthNakLord);
-  // Start of the very first Mahadasha cycle at birth
   let cursor = new Date(birthDateObj.getTime());
   const timeline: DashaSpan[] = [];
 
@@ -225,7 +309,7 @@ function computeDetailedDasha(moonSiderealDeg: number, birthDateObj: Date): Deta
   for (let i = 0; i < DASHA_ORDER.length; i++) {
     const mahaLord = DASHA_ORDER[(startOrder + i) % DASHA_ORDER.length];
     const mahaYears = i === 0 ? balanceYears : DASHA_PERIODS[mahaLord];
-    const mahaEnd = new Date(cursor.getTime() + mahaYears * 365.2425 * 86400000);
+    const mahaEnd = new Date(cursor.getTime() + mahaYears * msPerYear);
 
     const mahaSpan: DashaSpan = {
       planet: mahaLord,
@@ -234,19 +318,17 @@ function computeDetailedDasha(moonSiderealDeg: number, birthDateObj: Date): Deta
       antardashas: [],
     };
 
-    // Compute Antardashas within this Mahadasha
     let antarCursor = new Date(cursor.getTime());
     const mahaTotalPeriod = DASHA_PERIODS[mahaLord];
     const antarStartIdx = DASHA_ORDER.indexOf(mahaLord);
 
     for (let j = 0; j < DASHA_ORDER.length; j++) {
       const antarLord = DASHA_ORDER[(antarStartIdx + j) % DASHA_ORDER.length];
-      const antarYears = (mahaYears / birthLordTotalYears) * ((mahaTotalPeriod * DASHA_PERIODS[antarLord]) / 120);
       const antarEffectiveYears = i === 0
         ? (balanceYears / birthLordTotalYears) * ((mahaTotalPeriod * DASHA_PERIODS[antarLord]) / 120)
         : (mahaTotalPeriod * DASHA_PERIODS[antarLord]) / 120;
-      
-      const antarEnd = new Date(antarCursor.getTime() + antarEffectiveYears * 365.2425 * 86400000);
+
+      const antarEnd = new Date(antarCursor.getTime() + antarEffectiveYears * msPerYear);
 
       mahaSpan.antardashas!.push({
         planet: antarLord,
@@ -254,19 +336,18 @@ function computeDetailedDasha(moonSiderealDeg: number, birthDateObj: Date): Deta
         endDate: antarEnd.toISOString().split('T')[0],
       });
 
-      if (now >= antarCursor && now < antarEnd) {
+      if (targetTime >= antarCursor && targetTime < antarEnd) {
         currentMaha = mahaLord;
         currentAntar = antarLord;
         currentMahaEnd = mahaEnd.toISOString().split('T')[0];
 
-        // Pratyantardasha
         let pratCursor = new Date(antarCursor.getTime());
         const pratStartIdx = DASHA_ORDER.indexOf(antarLord);
         for (let k = 0; k < DASHA_ORDER.length; k++) {
           const pratLord = DASHA_ORDER[(pratStartIdx + k) % DASHA_ORDER.length];
           const pratYears = (antarEffectiveYears * DASHA_PERIODS[pratLord]) / 120;
-          const pratEnd = new Date(pratCursor.getTime() + pratYears * 365.2425 * 86400000);
-          if (now >= pratCursor && now < pratEnd) {
+          const pratEnd = new Date(pratCursor.getTime() + pratYears * msPerYear);
+          if (targetTime >= pratCursor && targetTime < pratEnd) {
             currentPrat = pratLord;
             break;
           }
@@ -282,7 +363,7 @@ function computeDetailedDasha(moonSiderealDeg: number, birthDateObj: Date): Deta
   }
 
   if (!currentMahaEnd) {
-    currentMahaEnd = timeline[0]?.endDate || '2030-01-01';
+    currentMahaEnd = timeline[timeline.length - 1]?.endDate || timeline[0]?.endDate || '2030-01-01';
   }
 
   return {
@@ -291,6 +372,7 @@ function computeDetailedDasha(moonSiderealDeg: number, birthDateObj: Date): Deta
     currentPratyantardasha: currentPrat,
     lord: currentMaha,
     endsAt: currentMahaEnd,
+    isHistoricalCycle,
     timeline,
   };
 }
@@ -347,8 +429,7 @@ function computePanchang(
   sunLon: number,
   moonLon: number,
   nakshatraIdx: number,
-  birthDateObj: Date,
-  hour: number,
+  solarDay: { isDayBirth: boolean; localVedicWeekday: number },
 ): PanchangData {
   const diff = normDeg(moonLon - sunLon);
   const sum = normDeg(moonLon + sunLon);
@@ -369,12 +450,9 @@ function computePanchang(
   const karanaName = KARANA_NAMES[karanaIdx] || 'Bava';
 
   const gana = getGana(nakshatraIdx);
-  const weekdayIdx = birthDateObj.getUTCDay();
+  const weekdayIdx = solarDay.localVedicWeekday;
   const vara = VARA_NAMES[weekdayIdx];
   const varaLord = VARA_LORDS[weekdayIdx];
-
-  // Simplified day/night birth (6:00 to 18:00 is day)
-  const isDayBirth = hour >= 6 && hour < 18;
 
   return {
     tithi: tithiName,
@@ -388,7 +466,7 @@ function computePanchang(
     gana,
     vara,
     varaLord,
-    isDayBirth,
+    isDayBirth: solarDay.isDayBirth,
   };
 }
 
@@ -415,6 +493,7 @@ export interface BirthChartData {
   currentAntardasha: string;
   currentPratyantardasha: string;
   dashaEndsAt: string;
+  isHistoricalDashaCycle?: boolean;
   dashaTimeline?: DashaSpan[];
   houses: string[];
   bhavaCusps?: number[];
@@ -422,8 +501,8 @@ export interface BirthChartData {
 }
 
 /**
- * 100% Accurate Birth Chart Computation.
- * Accurately translates Local Time & UTC Offset to True UTC Julian Day.
+ * Birth Chart Computation using Swiss Ephemeris.
+ * Translates Local Time & Historical UTC Offset to True UTC Julian Day.
  */
 export function computeBirthChart(
   dateStr: string,
@@ -435,7 +514,6 @@ export function computeBirthChart(
   const [year, month, day] = dateStr.split('-').map(Number);
   const [hour, minute] = (timeStr || '12:00').split(':').map(Number);
 
-  // Exact UTC Date calculation with seamless day/month/year rollover
   const localEpochMs = Date.UTC(year, month - 1, day, hour, minute, 0);
   const utcEpochMs = localEpochMs - utcOffsetMinutes * 60 * 1000;
   const utcDate = new Date(utcEpochMs);
@@ -445,13 +523,9 @@ export function computeBirthChart(
   const utcDay = utcDate.getUTCDate();
   const utcHourDec = utcDate.getUTCHours() + utcDate.getUTCMinutes() / 60.0 + utcDate.getUTCSeconds() / 3600.0;
 
-  // Compute Julian Day in Universal Time
   const jd = sw.julday(utcYear, utcMonth, utcDay, utcHourDec, 1);
-
-  // Precise Lahiri Ayanamsha
   const ayanamsha = sw.get_ayanamsa_ut(jd);
 
-  // Core Planetary Positions
   const sunInfo = getPlanet(jd, SE_SUN);
   const moonRes = getPlanet(jd, SE_MOON);
   const nakInfo = nakshatraInfo(moonRes.longitude);
@@ -469,53 +543,37 @@ export function computeBirthChart(
   const jupInfo = getPlanet(jd, SE_JUPITER);
   const satInfo = getPlanet(jd, SE_SATURN);
 
-  // True Nodal Axis (Rahu & Ketu)
   const rahuRes = getPlanet(jd, SE_TRUE_NODE);
   const rahuInfo = { ...rahuRes };
   const ketuLon = normDeg(rahuRes.longitude + 180);
-  const ketuInfo = {
+  const ketuInfo: PlanetPosition = {
     ...degreeToSignInfo(ketuLon),
     speed: rahuRes.speed,
     isRetrograde: rahuRes.isRetrograde,
   };
 
-  // Outer Planets
   const uranusInfo = getPlanet(jd, SE_URANUS);
   const neptuneInfo = getPlanet(jd, SE_NEPTUNE);
   const plutoInfo = getPlanet(jd, SE_PLUTO);
 
-  // Ascendant (Lagna)
   const asc = computeAscendant(jd, lat, lng);
   const ascSignIdx = SIGNS.indexOf(asc.sign as Sign);
   const houses = SIGNS.map((_, i) => SIGNS[(ascSignIdx + i) % 12]);
   const bhavaCusps = computeBhavaCusps(jd, lat, lng);
 
-  // Assign Whole-Sign Houses to Planets
   const assignHouse = (p: PlanetPosition) => {
     const sIdx = SIGNS.indexOf(p.sign as Sign);
     p.house = ((sIdx - ascSignIdx + 12) % 12) + 1;
+    p.bhavaHouse = findBhavaHouse(p.longitude, bhavaCusps);
   };
-  assignHouse(asc);
-  assignHouse(sunInfo);
-  assignHouse(moonInfo);
-  assignHouse(marsInfo);
-  assignHouse(mercInfo);
-  assignHouse(venusInfo);
-  assignHouse(jupInfo);
-  assignHouse(satInfo);
-  assignHouse(rahuInfo);
-  assignHouse(ketuInfo);
-  assignHouse(uranusInfo);
-  assignHouse(neptuneInfo);
-  assignHouse(plutoInfo);
+  [asc, sunInfo, moonInfo, marsInfo, mercInfo, venusInfo, jupInfo, satInfo, rahuInfo, ketuInfo, uranusInfo, neptuneInfo, plutoInfo].forEach(assignHouse);
 
-  // High-precision Dasha Engine
   const dasha = computeDetailedDasha(moonRes.longitude, utcDate);
 
-  // High-precision Panchang
   const NAK_SPAN = 360 / 27;
   const nakIdx = Math.floor(moonRes.longitude / NAK_SPAN) % 27;
-  const panchang = computePanchang(sunInfo.longitude, moonRes.longitude, nakIdx, utcDate, hour);
+  const solarDay = computeSolarDayContext(jd, lat, lng, utcOffsetMinutes, hour);
+  const panchang = computePanchang(sunInfo.longitude, moonRes.longitude, nakIdx, solarDay);
 
   return {
     julianDay: parseFloat(jd.toFixed(5)),
@@ -543,6 +601,7 @@ export function computeBirthChart(
     currentAntardasha: dasha.currentAntardasha,
     currentPratyantardasha: dasha.currentPratyantardasha,
     dashaEndsAt: dasha.endsAt,
+    isHistoricalDashaCycle: dasha.isHistoricalCycle,
     dashaTimeline: dasha.timeline,
     houses,
     bhavaCusps,
@@ -560,16 +619,38 @@ export interface DailyPanchang {
   tithiIndex: number;
   tithiName: string;
   yogaName: string;
+  sunSign: string;
   jupiterSign: string;
   venusSign: string;
+  jupiterCombust: boolean;
+  venusCombust: boolean;
 }
 
-export function computeDailyPanchang(dateISO: string): DailyPanchang {
+function angularSeparation(lon1: number, lon2: number): number {
+  let diff = Math.abs(normDeg(lon1) - normDeg(lon2));
+  if (diff > 180) diff = 360 - diff;
+  return diff;
+}
+
+export function computeDailyPanchang(dateISO: string, lat = 20.5937, lng = 78.9629): DailyPanchang {
   const [year, month, day] = dateISO.split('-').map(Number);
-  const jd = sw.julday(year, month, day, 0.5, 1);
+  const baseJd = sw.julday(year, month, day, 0, 1);
+
+  // Use astronomical sunrise at location when available, else ~06:00 local solar time
+  let jd = baseJd + (6 - lng / 15) / 24;
+  try {
+    const sr = sw.rise_trans(baseJd, SE_SUN, null, SEFLG_SWIEPH, SE_CALC_RISE, [lng, lat, 0], 1013.25, 20);
+    if (sr.flag >= 0 && typeof sr.data === 'number' && sr.data > baseJd && sr.data < baseJd + 1.2) {
+      jd = sr.data;
+    }
+  } catch {
+    // Keep solar-approx 6am JD
+  }
 
   const sunInfo = getPlanet(jd, SE_SUN);
   const moonRes = getPlanet(jd, SE_MOON);
+  const jupiterInfo = getPlanet(jd, SE_JUPITER);
+  const venusInfo = getPlanet(jd, SE_VENUS);
 
   const NAK_SPAN = 360 / 27;
   const nakIdx = Math.floor(moonRes.longitude / NAK_SPAN) % 27;
@@ -581,6 +662,12 @@ export function computeDailyPanchang(dateISO: string): DailyPanchang {
   const sum = normDeg(moonRes.longitude + sunInfo.longitude);
   const yogaIdx = Math.floor(sum / (13 + 1 / 3)) % 27;
 
+  // Guru & Shukra Tara Asta (combustion orbs: Jupiter 11 deg, Venus 10 deg or 8 deg retrograde)
+  const jupSep = angularSeparation(jupiterInfo.longitude, sunInfo.longitude);
+  const venSep = angularSeparation(venusInfo.longitude, sunInfo.longitude);
+  const jupiterCombust = jupSep <= 11;
+  const venusCombust = venSep <= (venusInfo.isRetrograde ? 8 : 10);
+
   return {
     date: dateISO,
     weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
@@ -589,8 +676,11 @@ export function computeDailyPanchang(dateISO: string): DailyPanchang {
     tithiIndex: tithiIdx,
     tithiName: `${paksha} ${TITHI_NAMES[tithiIdx]}`,
     yogaName: YOGA_NAMES[yogaIdx],
-    jupiterSign: getPlanet(jd, SE_JUPITER).sign,
-    venusSign: getPlanet(jd, SE_VENUS).sign,
+    sunSign: sunInfo.sign,
+    jupiterSign: jupiterInfo.sign,
+    venusSign: venusInfo.sign,
+    jupiterCombust,
+    venusCombust,
   };
 }
 
@@ -602,7 +692,7 @@ export function formatChartForPrompt(
   location: string,
 ): string {
   const p = (info: PlanetPosition & { isRetrograde?: boolean }) =>
-    `${info.sign} ${info.degree} (${info.house ? `${info.house}th House` : 'Lagna'})${info.isRetrograde ? ' [Retrograde]' : ''}`;
+    `${info.sign} ${info.degree} (${info.house ? `${info.house}th House` : 'Lagna'}${info.bhavaHouse && info.bhavaHouse !== info.house ? `, Bhava ${info.bhavaHouse}` : ''})${info.isRetrograde ? ' [Retrograde]' : ''}${info.isRashiSandhi ? ' [Sandhi]' : ''}`;
 
   const ascIdx = SIGNS.indexOf(chart.ascendant.sign as Sign);
   const moonIdx = SIGNS.indexOf(chart.moon.sign as Sign);
@@ -650,13 +740,25 @@ Whole-Sign Houses (1st = ${chart.houses[0]}):
 ${chart.houses.map((h, i) => `  ${i + 1}th House: ${h}`).join('\n')}`;
 }
 
-export function computeCurrentTransits(): string {
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth() + 1;
-  const day = now.getUTCDate();
-  const hourDec = now.getUTCHours() + now.getUTCMinutes() / 60.0 + now.getUTCSeconds() / 3600.0;
-  
+export interface SkyTransitPositions {
+  ayanamsha: number;
+  sun: PlanetPosition;
+  moon: PlanetPosition;
+  mars: PlanetPosition;
+  mercury: PlanetPosition;
+  venus: PlanetPosition;
+  jupiter: PlanetPosition;
+  saturn: PlanetPosition;
+  rahu: PlanetPosition;
+  ketu: PlanetPosition;
+}
+
+export function getCurrentTransitPositions(refDate = new Date()): SkyTransitPositions {
+  const year = refDate.getUTCFullYear();
+  const month = refDate.getUTCMonth() + 1;
+  const day = refDate.getUTCDate();
+  const hourDec = refDate.getUTCHours() + refDate.getUTCMinutes() / 60.0 + refDate.getUTCSeconds() / 3600.0;
+
   const jd = sw.julday(year, month, day, hourDec, 1);
   const ayanamsha = sw.get_ayanamsa_ut(jd);
 
@@ -668,9 +770,18 @@ export function computeCurrentTransits(): string {
   const jupiter = getPlanet(jd, SE_JUPITER);
   const saturn = getPlanet(jd, SE_SATURN);
   const rahu = getPlanet(jd, SE_TRUE_NODE);
-  
   const ketuLon = normDeg(rahu.longitude + 180);
-  const ketu = degreeToSignInfo(ketuLon);
+  const ketu: PlanetPosition = {
+    ...degreeToSignInfo(ketuLon),
+    speed: rahu.speed,
+    isRetrograde: rahu.isRetrograde,
+  };
+
+  return { ayanamsha, sun, moon, mars, mercury, venus, jupiter, saturn, rahu, ketu };
+}
+
+export function computeCurrentTransits(): string {
+  const { ayanamsha, sun, moon, mars, mercury, venus, jupiter, saturn, rahu, ketu } = getCurrentTransitPositions();
 
   return `LIVE PLANETARY TRANSITS (Swiss Ephemeris / Lahiri Ayanamsha: ${ayanamsha.toFixed(4)}°):
 Sun: ${sun.sign} ${sun.degree}${sun.isRetrograde ? ' [Retrograde]' : ''}

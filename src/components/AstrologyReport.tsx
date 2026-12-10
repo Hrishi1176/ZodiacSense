@@ -8,7 +8,9 @@ import styles from './AstrologyReport.module.css';
 import GoldDefs from './GoldDefs';
 import ZodiacWheelChart, { PLANET_ICONS, PLANET_ICON_COLORS } from './ZodiacWheelChart';
 import { SignIcon, DashaIcon } from './ZodiacIcons';
-// ─── Types ──────────────────────────────────────────────────────────────────
+import PlainSummaryCard from './PlainSummaryCard';
+import PdfExportButton from './PdfExportButton';
+import type { PlainSummaryCardData } from '@/lib/plainSummary';
 
 interface YogaData { name: string; strength: string; confidence: number; description?: string }
 interface DoshaData { name: string; severity: string; description?: string; cancellation?: string[]; remedy?: string }
@@ -22,12 +24,16 @@ export interface ReportMetadata {
   ayanamsha?: number;
   geocodedLocation?: string;
   timezone?: string;
+  timeAssumed?: boolean;
+  ascendantIsSandhi?: boolean;
   planets?: Array<{ planet: string; sign: string; house: number; dignity?: string; isRetrograde?: boolean }>;
   yogas?: YogaData[];
   doshas?: DoshaData[];
   ratings?: Record<string, number>;
   confidenceScores?: Record<string, number>;
+  plainSummary?: PlainSummaryCardData;
   verified?: boolean;
+  verificationStatus?: 'verified' | 'corrected' | 'skipped';
 }
 
 interface AstrologyReportProps {
@@ -36,9 +42,7 @@ interface AstrologyReportProps {
   birthData: { name: string; date: string; time: string; location: string };
 }
 
-// ─── Constants ──────────────────────────────────────────────────────────────
-
-const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 
 const SOUTH_INDIAN_LAYOUT = [
   11, 0, 1, 2,
@@ -50,7 +54,6 @@ const SOUTH_INDIAN_LAYOUT = [
 function signIndex(sign: string): number {
   return SIGNS.indexOf(sign);
 }
-
 
 function DignityBadge({ dignity }: { dignity?: string }) {
   const { t } = useTranslation();
@@ -69,21 +72,6 @@ function DignityBadge({ dignity }: { dignity?: string }) {
   return <span className={`${styles.badge} ${cls}`}>{label}</span>;
 }
 
-function StrengthMeter({ value, max = 100 }: { value: number; max?: number }) {
-  const pct = Math.min(100, (value / max) * 100);
-  const color = pct >= 70 ? '#34d399' : pct >= 40 ? '#fbbf24' : '#f87171';
-  return (
-    <div className={styles.strengthBar}>
-      <div className={styles.strengthTrack}>
-        <div className={styles.strengthFill} style={{ width: `${pct}%`, background: color }} />
-      </div>
-      <span className={styles.strengthValue} style={{ color }}>{value}</span>
-    </div>
-  );
-}
-
-void StrengthMeter; // reserved for planet strength rows in a future iteration
-
 function ConfidenceBar({ value }: { value: number }) {
   return (
     <div className={styles.yogaConfidence}>
@@ -95,8 +83,6 @@ function ConfidenceBar({ value }: { value: number }) {
   );
 }
 
-// ─── Chart Grid Renderer ────────────────────────────────────────────────────
-
 function ChartGrid({ ascendant, planets, isMini = false }: {
   ascendant: string;
   planets: Array<{ planet: string; sign: string; house: number; dignity?: string; isRetrograde?: boolean }>;
@@ -105,7 +91,6 @@ function ChartGrid({ ascendant, planets, isMini = false }: {
   const { t } = useTranslation();
   const ascIdx = signIndex(ascendant);
 
-  // Group planets by sign
   const planetsBySign = new Map<string, typeof planets>();
   for (const p of planets) {
     const list = planetsBySign.get(p.sign) || [];
@@ -121,9 +106,8 @@ function ChartGrid({ ascendant, planets, isMini = false }: {
 
   return (
     <div className={gridClass}>
-      {SOUTH_INDIAN_LAYOUT.map((signIdx, i) => {
-        if (signIdx === -1) {
-          // Center cells
+      {SOUTH_INDIAN_LAYOUT.map((sIdx, i) => {
+        if (sIdx === -1) {
           if (i === 5) {
             return (
               <div key={i} className={`${cellClass} ${centerClass}`}>
@@ -139,8 +123,8 @@ function ChartGrid({ ascendant, planets, isMini = false }: {
           return <div key={i} className={`${cellClass} ${centerClass}`} />;
         }
 
-        const sign = SIGNS[signIdx];
-        const house = ((signIdx - ascIdx + 12) % 12) + 1;
+        const sign = SIGNS[sIdx];
+        const house = ((sIdx - ascIdx + 12) % 12) + 1;
         const signPlanets = planetsBySign.get(sign) || [];
 
         return (
@@ -175,19 +159,15 @@ function ChartGrid({ ascendant, planets, isMini = false }: {
   );
 }
 
-// ─── Parse planets from AI markdown (fallback) ──────────────────────────────
-
 function parsePlanetsFromMarkdown(md: string): Array<{ planet: string; sign: string; house: number; dignity: string; isRetrograde: boolean }> {
   const planets: Array<{ planet: string; sign: string; house: number; dignity: string; isRetrograde: boolean }> = [];
-  const lines = md.split('\n');
-  for (const line of lines) {
-    // Match table rows like: | Sun | Aries | 5 | Exalted |
+  for (const line of md.split('\n')) {
     const match = line.match(/^\|\s*(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\s*\|\s*(\w+)\s*\|\s*(\d+)\s*\|\s*([\w\s]+?)(?:\s*\(R\))?\s*\|/i);
     if (match) {
       planets.push({
         planet: match[1],
         sign: match[2],
-        house: parseInt(match[3]),
+        house: parseInt(match[3], 10),
         dignity: match[4].trim(),
         isRetrograde: /\(R\)/i.test(line),
       });
@@ -196,19 +176,16 @@ function parsePlanetsFromMarkdown(md: string): Array<{ planet: string; sign: str
   return planets;
 }
 
-// ─── Main Component ─────────────────────────────────────────────────────────
-
 export default function AstrologyReport({ result, metadata, birthData }: AstrologyReportProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [showFullAnalysis, setShowFullAnalysis] = useState(false);
   const [chartView, setChartView] = useState<'wheel' | 'grid'>('wheel');
 
   if (!metadata) {
-    // Fallback: just render markdown
     return (
       <div className={styles.report}>
         <GoldDefs />
-        <div className={`${styles.section}`}>
+        <div className={styles.section}>
           <div className="markdown-body">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{result}</ReactMarkdown>
           </div>
@@ -222,7 +199,6 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
   const ratings = metadata.ratings || {};
   const confidence = metadata.confidenceScores || {};
 
-  // Build planet data — prefer deterministic data from the API, fall back to markdown parsing
   const chartPlanets = metadata.planets && metadata.planets.length > 0
     ? metadata.planets
     : parsePlanetsFromMarkdown(result);
@@ -233,16 +209,40 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
 
   const signName = (s: string) => t(`signs.${s}`, s);
   const planetName = (p: string) => t(`planets.${p}`, p);
-
   const starsFor = (n: number) => '⭐'.repeat(Math.min(5, Math.max(1, n)));
+
+  const verificationBadge = () => {
+    if (metadata.verificationStatus === 'skipped') {
+      return <span style={{ color: '#94a3b8' }}>⏳ {t('report_verification_skipped', 'Basic check only')}</span>;
+    }
+    if (metadata.verified) {
+      return <span style={{ color: '#34d399' }}>{t('report_verified')}</span>;
+    }
+    return <span style={{ color: '#fbbf24' }}>{t('report_with_notes')}</span>;
+  };
 
   return (
     <div className={styles.report}>
       <GoldDefs />
 
-      {/* ═══ Report Header ═══ */}
+      {/* Layer 1: 30-Second Plain Summary + Voice Read-Aloud */}
+      {metadata.plainSummary && (
+        <PlainSummaryCard summary={metadata.plainSummary} language={i18n.language} />
+      )}
+
+      {/* Report Header + PDF Download */}
       <div className={`${styles.section} ${styles.reportHeader}`}>
-        <h2 className={styles.sectionTitle}><span className={styles.icon}>📜</span> {t('report_title')}</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+          <h2 className={styles.sectionTitle} style={{ margin: 0 }}>
+            <span className={styles.icon}>📜</span> {t('report_title')}
+          </h2>
+          <PdfExportButton
+            title={`ZodiacSense Birth Chart — ${birthData.name}`}
+            subtitle={`${birthData.date} | ${metadata.timeAssumed ? 'Approximate Time' : birthData.time} | ${metadata.geocodedLocation || birthData.location}`}
+            filename={`ZodiacSense-${birthData.name.replace(/\s+/g, '_')}`}
+            content={`${metadata.plainSummary?.headline || ''}\n\n${result}`}
+          />
+        </div>
         <div className={styles.birthDetails}>
           <div className={styles.birthDetail}>
             <span className={styles.birthLabel}>{t('report_name')}</span>
@@ -254,16 +254,21 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
           </div>
           <div className={styles.birthDetail}>
             <span className={styles.birthLabel}>{t('report_tob')}</span>
-            <span className={styles.birthValue}>{birthData.time}</span>
+            <span className={styles.birthValue}>
+              {metadata.timeAssumed ? t('time_unknown_short', 'Approximate (Noon)') : birthData.time}
+            </span>
           </div>
           <div className={styles.birthDetail}>
             <span className={styles.birthLabel}>{t('report_place')}</span>
-            <span className={styles.birthValue}>{metadata.geocodedLocation || birthData.location}</span>
+            <span className={styles.birthValue}>
+              {metadata.geocodedLocation || birthData.location}
+              {metadata.timezone ? ` (${metadata.timezone})` : ''}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* ═══ Core Overview ═══ */}
+      {/* Core Overview */}
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}><span className={styles.icon}>🌟</span> {t('report_core_overview')}</h2>
         <div className={styles.overviewGrid}>
@@ -297,15 +302,13 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
           {metadata.verified !== undefined && (
             <div className={styles.overviewItem}>
               <span className={styles.overviewLabel}>{t('report_verification')}</span>
-              <span className={styles.overviewValue} style={{ color: metadata.verified ? '#34d399' : '#fbbf24' }}>
-                {metadata.verified ? t('report_verified') : t('report_with_notes')}
-              </span>
+              <span className={styles.overviewValue}>{verificationBadge()}</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* ═══ Birth Chart (circular wheel / South Indian grid) ═══ */}
+      {/* Layer 2: Interactive Birth Chart */}
       {ascendant && chartPlanets.length > 0 && (
         <div className={`${styles.section} ${styles.chartSection}`}>
           <div className={styles.chartHeaderRow}>
@@ -339,56 +342,55 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
           <p className={styles.chartHint}>
             {t(
               'report_chart_hint',
-              'This wheel maps where each planet was sitting in your sky at the moment you were born. Hover (or tap) any planet to see its sign, house and strength — green means the planet is comfortable there, red means it struggles a little.'
+              'This wheel maps where each planet was sitting in your sky at the moment you were born. Tap any planet to see its sign, house and strength — green means comfortable, red means needs patience.',
             )}
           </p>
         </div>
       )}
 
-      {/* ═══ Planet Positions ═══ */}
+      {/* Planet Positions */}
       {chartPlanets.length > 0 && (
         <div className={styles.section}>
           <h2 className={styles.sectionTitle}><span className={styles.icon}>🪐</span> {t('report_planetary_positions')}</h2>
           <div className={styles.tableScroll}>
-          <table className={styles.planetTable}>
-            <thead>
-              <tr>
-                <th>{t('report_planet')}</th>
-                <th>{t('report_sign')}</th>
-                <th>{t('report_house')}</th>
-                <th>{t('report_status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {chartPlanets.map((p) => {
-                const PlanetIcon = PLANET_ICONS[p.planet];
-                return (
-                <tr key={p.planet}>
-                  <td className={styles.planetName}>
-                    {PlanetIcon && (
-                      <PlanetIcon
-                        className={styles.planetIconSm}
-                        style={{ color: PLANET_ICON_COLORS[p.planet] }}
-                        aria-hidden="true"
-                      />
-                    )}
-                    {planetName(p.planet)}
-                    {p.isRetrograde && <span className={styles.badgeRetrograde} title={t('report_retrograde')}>℞</span>}
-                  </td>
-                  <td><SignIcon sign={p.sign} size={22} /> {signName(p.sign)}</td>
-                  <td>{p.house}</td>
-
-                  <td><DignityBadge dignity={p.dignity} /></td>
+            <table className={styles.planetTable}>
+              <thead>
+                <tr>
+                  <th>{t('report_planet')}</th>
+                  <th>{t('report_sign')}</th>
+                  <th>{t('report_house')}</th>
+                  <th>{t('report_status')}</th>
                 </tr>
-                );
-              })}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {chartPlanets.map((p) => {
+                  const PlanetIcon = PLANET_ICONS[p.planet];
+                  return (
+                    <tr key={p.planet}>
+                      <td className={styles.planetName}>
+                        {PlanetIcon && (
+                          <PlanetIcon
+                            className={styles.planetIconSm}
+                            style={{ color: PLANET_ICON_COLORS[p.planet] }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {planetName(p.planet)}
+                        {p.isRetrograde && <span className={styles.badgeRetrograde} title={t('report_retrograde')}>℞</span>}
+                      </td>
+                      <td><SignIcon sign={p.sign} size={22} /> {signName(p.sign)}</td>
+                      <td>{p.house}</td>
+                      <td><DignityBadge dignity={p.dignity} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
-      
-      {/* ═══ Yogas ═══ */}
+
+      {/* Yogas */}
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>
           <span className={styles.icon}>📿</span> {t('report_yogas')} ({yogas.length})
@@ -414,7 +416,7 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
         )}
       </div>
 
-      {/* ═══ Doshas ═══ */}
+      {/* Doshas */}
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>
           <span className={styles.icon}>⚠️</span> {t('report_doshas')}
@@ -448,7 +450,7 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
         )}
       </div>
 
-      {/* ═══ Life Area Ratings ═══ */}
+      {/* Life Area Ratings */}
       {Object.keys(ratings).length > 0 && (
         <div className={styles.section}>
           <h2 className={styles.sectionTitle}><span className={styles.icon}>📊</span> {t('report_ratings')}</h2>
@@ -473,7 +475,7 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
         </div>
       )}
 
-      {/* ═══ Current Dasha ═══ */}
+      {/* Current Dasha */}
       {metadata.currentDasha && (
         <div className={styles.section}>
           <h2 className={styles.sectionTitle}><span className={styles.icon}>⏳</span> {t('report_mahadasha_title')}</h2>
@@ -484,7 +486,7 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
         </div>
       )}
 
-      {/* ═══ Full AI Analysis (toggleable) ═══ */}
+      {/* Layer 3: Full AI & Jyotish Analysis */}
       <div className={styles.section}>
         <button className={styles.aiToggle} onClick={() => setShowFullAnalysis(!showFullAnalysis)}>
           {showFullAnalysis ? t('report_hide_analysis') : t('report_show_analysis')}

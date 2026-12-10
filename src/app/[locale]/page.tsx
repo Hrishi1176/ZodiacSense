@@ -59,6 +59,7 @@ const cards = [
 export default function Home() {
   const { t } = useTranslation();
   const [totalReadings, setTotalReadings] = useState<string>('50K+');
+  const [accuracyRate, setAccuracyRate] = useState<string>('98%');
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
   const [canScrollRight, setCanScrollRight] = useState<boolean>(true);
@@ -66,18 +67,21 @@ export default function Home() {
 
   useEffect(() => {
     fetch('/api/stats/global')
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.totalReadings !== undefined) {
           const count = data.totalReadings;
-          if (count > 1000) {
+          if (typeof count === 'number' && count > 1000) {
             setTotalReadings((count / 1000).toFixed(1) + 'K+');
           } else {
-            setTotalReadings(count.toString());
+            setTotalReadings(String(count));
           }
         }
+        if (typeof data.accuracyRate === 'string' && data.accuracyRate.trim()) {
+          setAccuracyRate(data.accuracyRate);
+        }
       })
-      .catch(err => console.error('Failed to fetch stats:', err));
+      .catch((err) => console.error('Failed to fetch stats:', err));
   }, []);
 
   const updateScrollState = () => {
@@ -129,20 +133,18 @@ export default function Home() {
 
   const stats = [
     { value: totalReadings, label: t('home_stat_readings'), icon: <Star size={14} /> },
-    { value: '98%', label: t('home_stat_accuracy'), icon: <Zap size={14} /> },
+    { value: accuracyRate, label: t('home_stat_accuracy'), icon: <Zap size={14} /> },
     { value: '3', label: t('home_stat_languages'), icon: <Sparkles size={14} /> },
-    { value: 'AI', label: t('home_stat_grok'), icon: <Heart size={14} /> },
+    { value: 'Free', label: t('home_stat_grok'), icon: <Heart size={14} /> },
   ];
 
   return (
     <div className={styles.container}>
-      {/* Live 3D Navagraha + Rashi scene floating over the background video */}
       <div className={styles.cosmicStage}>
         <Cosmic3DScene />
       </div>
 
       <motion.main className={styles.main} initial="hidden" animate="visible">
-        {/* Badge */}
         <motion.div custom={0} variants={fadeUp}>
           <span className={styles.badge}>
             <Sparkles size={14} className={styles.badgeIcon} />
@@ -150,17 +152,14 @@ export default function Home() {
           </span>
         </motion.div>
 
-        {/* Hero Title */}
         <motion.h1 custom={1} variants={fadeUp} className={styles.title}>
           {t('hero_title')}
         </motion.h1>
 
-        {/* Subtitle */}
         <motion.p custom={2} variants={fadeUp} className={styles.subtitle}>
           {t('hero_subtitle')}
         </motion.p>
 
-        {/* CTA Buttons */}
         <motion.div custom={3} variants={fadeUp} className={styles.actions}>
           <Link href="/palm-reading" className={styles.glowingButton}>
             <span>✋</span>
@@ -173,7 +172,6 @@ export default function Home() {
           </Link>
         </motion.div>
 
-        {/* Stats */}
         <motion.div custom={4} variants={fadeUp} className={styles.statsRow}>
           {stats.map((s) => (
             <div key={s.label} className={styles.stat}>
@@ -186,9 +184,7 @@ export default function Home() {
           ))}
         </motion.div>
 
-        {/* Feature Cards Slider Container */}
         <div className={styles.sliderContainer}>
-          {/* Navigation Controls */}
           <div className={styles.sliderControls}>
             <button
               className={`${styles.sliderNavBtn} ${!canScrollLeft ? styles.navBtnDisabled : ''}`}
@@ -208,50 +204,51 @@ export default function Home() {
             </button>
           </div>
 
-          {/* Single-line Slider Track */}
           <div className={styles.sliderTrackWrapper}>
             <motion.div ref={sliderRef} className={styles.featuresSliderTrack}>
               {cards.map((card, i) => (
-                <motion.div
+                <Link
                   key={card.key}
-                  custom={5 + i}
-                  variants={fadeUp}
-                  className={`${styles.featureCard} glass-panel`}
-                  onClick={() => (window.location.href = card.href)}
-                  style={{
-                    backgroundImage: `linear-gradient(to bottom, rgba(5, 5, 26, 0.35) 0%, rgba(5, 5, 26, 0.92) 100%), url(${card.icon})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }}
-                  whileHover={{ y: -8, scale: 1.02 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                  href={card.href}
+                  style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
                 >
-                  {/* Accent gradient bar */}
-                  <div className={styles.cardAccent} style={{ background: card.gradient }} />
+                  <motion.div
+                    custom={5 + i}
+                    variants={fadeUp}
+                    className={`${styles.featureCard} glass-panel`}
+                    style={{
+                      backgroundImage: `linear-gradient(to bottom, rgba(5, 5, 26, 0.35) 0%, rgba(5, 5, 26, 0.92) 100%), url(${card.icon})`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }}
+                    whileHover={{ y: -8, scale: 1.02 }}
+                    transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                  >
+                    <div className={styles.cardAccent} style={{ background: card.gradient }} />
 
-                  <div className={styles.cardHeader}>
-                    <span className={styles.cardTag} style={{ background: card.gradient }}>
-                      {t(card.tagKey)}
-                    </span>
-                    <span className={styles.cardArrow}>
-                      <ArrowRight size={20} />
-                    </span>
-                  </div>
+                    <div className={styles.cardHeader}>
+                      <span className={styles.cardTag} style={{ background: card.gradient }}>
+                        {t(card.tagKey)}
+                      </span>
+                      <span className={styles.cardArrow}>
+                        <ArrowRight size={20} />
+                      </span>
+                    </div>
 
-                  <div className={styles.cardContent}>
-                    <h3>{t(card.key)}</h3>
-                    <p>{t(card.descKey)}</p>
-                  </div>
+                    <div className={styles.cardContent}>
+                      <h3>{t(card.key)}</h3>
+                      <p>{t(card.descKey)}</p>
+                    </div>
 
-                  <div className={styles.cardFooter}>
-                    <span className={styles.cardCta}>{t('home_explore')}</span>
-                  </div>
-                </motion.div>
+                    <div className={styles.cardFooter}>
+                      <span className={styles.cardCta}>{t('home_explore')}</span>
+                    </div>
+                  </motion.div>
+                </Link>
               ))}
             </motion.div>
           </div>
 
-          {/* Pagination Indicators / Dots */}
           <div className={styles.sliderDots}>
             {cards.map((_, idx) => (
               <button

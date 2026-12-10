@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Sparkles, Hand, Compass, Heart, Calendar, ChevronDown, ChevronUp, Zap, Sun } from 'lucide-react';
+import { Sparkles, Hand, Compass, Heart, Calendar, ChevronUp, Zap, Sun } from 'lucide-react';
 import GoldDefs from '@/components/GoldDefs';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
@@ -22,12 +22,43 @@ const ZODIAC_STRIP = [
 ];
 
 
+interface ServiceCounts {
+  palm_reading?: number;
+  birth_chart?: number;
+  marriage_bichar?: number;
+  chatbot?: number;
+  horoscope_daily?: number;
+  horoscope_weekly?: number;
+  horoscope_monthly?: number;
+  horoscope_yearly?: number;
+  horoscope_custom?: number;
+}
+
+interface ReadingItem {
+  _id: string;
+  type: string;
+  result: string;
+  createdAt: string;
+}
+
+interface DashboardData {
+  quotaStatus?: {
+    remaining?: ServiceCounts;
+    usage?: ServiceCounts;
+    limits?: ServiceCounts;
+  };
+  analytics?: {
+    summary?: string;
+  };
+  readings?: ReadingItem[];
+}
+
 export default function Dashboard() {
   const { data: session, status } = useSession();
   const { t, i18n } = useTranslation();
   const router = useRouter();
 
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -60,17 +91,17 @@ export default function Dashboard() {
 
   const quota = data?.quotaStatus;
   const analytics = data?.analytics;
-  const readings = data?.readings || [];
 
   const latestReadings = React.useMemo(() => {
-    const acc: any[] = [];
-    for (const r of readings) {
-      if (!acc.find((x: any) => x.type === r.type)) {
+    const list = data?.readings || [];
+    const acc: ReadingItem[] = [];
+    for (const r of list) {
+      if (!acc.some((x) => x.type === r.type)) {
         acc.push(r);
       }
     }
     return acc;
-  }, [readings]);
+  }, [data?.readings]);
 
   if (status === 'loading' || loading) {
     return (
@@ -96,7 +127,7 @@ export default function Dashboard() {
         </p>
         {/* Premium gold rashi strip */}
         <div className={styles.zodiacStrip}>
-          {ZODIAC_STRIP.map((sign, i) => (
+          {ZODIAC_STRIP.map((sign) => (
             <span key={sign} className={styles.zodiacStripItem} title={t(`signs.${sign}`, sign)}>
               <SignIcon sign={sign} size={28} />
             </span>
@@ -118,10 +149,10 @@ export default function Dashboard() {
             <div className={styles.quotaHeader}>
               <span className={styles.quotaTitle}>
                 <Sun size={20} color="#f59e0b" />
-                <span>Daily Rashifal</span>
+                <span>{t('horoscope')}</span>
               </span>
               <span className={styles.quotaBadge}>
-                {quota?.remaining?.horoscope_daily ?? 1} left
+                {t('dash_left', { count: quota?.remaining?.horoscope_daily ?? 1 })}
               </span>
             </div>
             <div className={styles.quotaProgressTrack} style={{ marginTop: '1rem' }}>
@@ -133,12 +164,12 @@ export default function Dashboard() {
               />
             </div>
             <div className={styles.quotaStats} style={{ marginTop: '0.5rem' }}>
-              <span>{quota?.usage?.horoscope_daily ?? 0} Used</span>
-              <span>{quota?.limits?.horoscope_daily ?? 1} Max</span>
+              <span>{t('dash_used', { count: quota?.usage?.horoscope_daily ?? 0 })}</span>
+              <span>{t('dash_max', { count: quota?.limits?.horoscope_daily ?? 1 })}</span>
             </div>
           </div>
           <Link href="/horoscope" className={styles.actionBtn}>
-            Reveal Today
+            {t('dash_horoscope_action')}
           </Link>
         </motion.div>
 
@@ -151,20 +182,20 @@ export default function Dashboard() {
                 <span>{t('palm_reading')}</span>
               </span>
               <span className={styles.quotaBadge}>
-                {t('dash_left', { count: quota?.remaining?.palm_reading ?? 3 })}
+                {t('dash_left', { count: quota?.remaining?.palm_reading ?? 1 })}
               </span>
             </div>
             <div className={styles.quotaProgressTrack} style={{ marginTop: '1rem' }}>
               <div
                 className={styles.quotaProgressBar}
                 style={{
-                  width: `${((quota?.usage?.palm_reading ?? 0) / (quota?.limits?.palm_reading ?? 3)) * 100}%`,
+                  width: `${((quota?.usage?.palm_reading ?? 0) / (quota?.limits?.palm_reading ?? 1)) * 100}%`,
                 }}
               />
             </div>
             <div className={styles.quotaStats} style={{ marginTop: '0.5rem' }}>
               <span>{t('dash_used', { count: quota?.usage?.palm_reading ?? 0 })}</span>
-              <span>{t('dash_max', { count: quota?.limits?.palm_reading ?? 3 })}</span>
+              <span>{t('dash_max', { count: quota?.limits?.palm_reading ?? 1 })}</span>
             </div>
           </div>
           <Link href="/palm-reading" className={styles.actionBtn}>
@@ -181,20 +212,20 @@ export default function Dashboard() {
                 <span>{t('birth_chart')}</span>
               </span>
               <span className={styles.quotaBadge}>
-                {t('dash_left', { count: quota?.remaining?.birth_chart ?? 2 })}
+                {t('dash_left', { count: quota?.remaining?.birth_chart ?? 10 })}
               </span>
             </div>
             <div className={styles.quotaProgressTrack} style={{ marginTop: '1rem' }}>
               <div
                 className={styles.quotaProgressBar}
                 style={{
-                  width: `${((quota?.usage?.birth_chart ?? 0) / (quota?.limits?.birth_chart ?? 2)) * 100}%`,
+                  width: `${((quota?.usage?.birth_chart ?? 0) / (quota?.limits?.birth_chart ?? 10)) * 100}%`,
                 }}
               />
             </div>
             <div className={styles.quotaStats} style={{ marginTop: '0.5rem' }}>
               <span>{t('dash_used', { count: quota?.usage?.birth_chart ?? 0 })}</span>
-              <span>{t('dash_max', { count: quota?.limits?.birth_chart ?? 2 })}</span>
+              <span>{t('dash_max', { count: quota?.limits?.birth_chart ?? 10 })}</span>
             </div>
           </div>
           <Link href="/birth-chart" className={styles.actionBtn}>
@@ -211,20 +242,20 @@ export default function Dashboard() {
                 <span>{t('marriage_bichar')}</span>
               </span>
               <span className={styles.quotaBadge}>
-                {t('dash_left', { count: quota?.remaining?.marriage_bichar ?? 2 })}
+                {t('dash_left', { count: quota?.remaining?.marriage_bichar ?? 1 })}
               </span>
             </div>
             <div className={styles.quotaProgressTrack} style={{ marginTop: '1rem' }}>
               <div
                 className={styles.quotaProgressBar}
                 style={{
-                  width: `${((quota?.usage?.marriage_bichar ?? 0) / (quota?.limits?.marriage_bichar ?? 2)) * 100}%`,
+                  width: `${((quota?.usage?.marriage_bichar ?? 0) / (quota?.limits?.marriage_bichar ?? 1)) * 100}%`,
                 }}
               />
             </div>
             <div className={styles.quotaStats} style={{ marginTop: '0.5rem' }}>
               <span>{t('dash_used', { count: quota?.usage?.marriage_bichar ?? 0 })}</span>
-              <span>{t('dash_max', { count: quota?.limits?.marriage_bichar ?? 2 })}</span>
+              <span>{t('dash_max', { count: quota?.limits?.marriage_bichar ?? 1 })}</span>
             </div>
           </div>
           <Link href="/marriage-bichar" className={styles.actionBtn}>
@@ -255,7 +286,7 @@ export default function Dashboard() {
         ) : (
           <div className={styles.latestGrid}>
             <AnimatePresence>
-              {latestReadings.map((item: any) => {
+              {latestReadings.map((item) => {
                 const isExpanded = expandedId === item._id;
                 const formattedType = t(item.type) !== item.type ? t(item.type) : item.type.replace('_', ' ');
 

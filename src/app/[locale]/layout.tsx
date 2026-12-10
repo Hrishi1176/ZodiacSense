@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { Inter, Noto_Sans_Bengali, Noto_Sans_Devanagari } from 'next/font/google';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/noto-sans-bengali';
+import '@fontsource-variable/noto-sans-devanagari';
 import '../globals.css';
 import i18nConfig from '../../../i18nConfig';
 import { dir } from 'i18next';
@@ -11,10 +13,6 @@ import Footer from '@/components/Footer';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import SessionProvider from '@/components/SessionProvider';
 import { ToastProvider } from '@/context/ToastContext';
-
-const inter = Inter({ subsets: ['latin'] });
-const notoBengali = Noto_Sans_Bengali({ subsets: ['bengali'], weight: ['400', '500', '600', '700'], display: 'swap' });
-const notoDevanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600', '700'], display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'ZodiacSense - Discover Your Cosmic Destiny',
@@ -65,7 +63,7 @@ export default async function RootLayout(props: {
 
   return (
     <html lang={locale} dir={dir(locale)} data-scroll-behavior="smooth" data-theme="dark" suppressHydrationWarning>
-      <body className={`${inter.className} ${notoBengali.className} ${notoDevanagari.className}`}>
+      <body>
         <SessionProvider>
           <ThemeProvider>
             <ToastProvider>

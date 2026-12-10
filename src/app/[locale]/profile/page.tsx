@@ -14,12 +14,12 @@ import type { LocationPick } from '@/components/LocationPicker';
 const LocationPicker = dynamic(() => import('@/components/LocationPicker'), { ssr: false });
 
 export default function ProfilePage() {
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const router = useRouter();
   const { showToast } = useToast();
   const { t } = useTranslation();
   
-  const [formData, setFormData] = useState({ name: '', date: '', time: '', location: '' });
+  const [formData, setFormData] = useState({ name: '', date: '', time: '', timeUnknown: false, location: '' });
   const [picked, setPicked] = useState<{ lat: number; lng: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,6 +36,7 @@ export default function ProfilePage() {
               name: data.birthDetails.name ?? '',
               date: data.birthDetails.date ?? '',
               time: data.birthDetails.time ?? '',
+              timeUnknown: Boolean(data.birthDetails.timeUnknown),
               location: data.birthDetails.location ?? '',
             });
             if (typeof data.birthDetails.lat === 'number' && typeof data.birthDetails.lng === 'number') {
@@ -62,13 +63,19 @@ export default function ProfilePage() {
       const res = await fetch('/api/user/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, lat: picked?.lat, lng: picked?.lng })
+        body: JSON.stringify({
+          ...formData,
+          time: formData.timeUnknown ? '12:00' : formData.time,
+          timeUnknown: formData.timeUnknown,
+          lat: picked?.lat,
+          lng: picked?.lng,
+        })
       });
       
       if (!res.ok) throw new Error('Failed to save profile');
       
       showToast(t('profile_toast_saved'), 'success', t('profile_toast_saved_title'));
-    } catch (err) {
+    } catch {
       showToast(t('profile_toast_error'), 'error');
     } finally {
       setSaving(false);
@@ -127,10 +134,36 @@ export default function ProfilePage() {
             <label>{t('profile_tob')}</label>
             <input 
               type="time" 
-              required 
-              value={formData.time}
+              required={!formData.timeUnknown}
+              disabled={formData.timeUnknown}
+              value={formData.timeUnknown ? '12:00' : formData.time}
               onChange={e => setFormData({ ...formData, time: e.target.value })}
             />
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                marginTop: '0.5rem',
+                fontSize: '0.85rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={formData.timeUnknown}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    timeUnknown: e.target.checked,
+                    time: e.target.checked ? '12:00' : formData.time,
+                  })
+                }
+                style={{ width: 'auto' }}
+              />
+              {t('time_unknown_label', 'Exact birth time unknown (use noon estimate)')}
+            </label>
           </div>
           <div className={styles.formGroup} style={{ textAlign: 'left' }}>
             <label>{t('profile_pob')}</label>

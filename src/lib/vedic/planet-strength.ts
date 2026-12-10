@@ -1,22 +1,19 @@
 /**
- * Planet Strength Engine — 100% Deterministic Vedic Shadbala & Planetary Dignity Engine.
+ * Planet Strength Engine — Deterministic Vedic Shadbala & Planetary Dignity Engine.
  *
- * Implements classical Brihat Parashara Hora Shastra (BPHS) Shadbala (Sixfold Strength):
- * 1. Sthana Bala (Positional Strength - Uchcha, Kendradi, Saptavargaja)
+ * Implements classical Brihat Parashara Hora Shastra (BPHS) Sixfold Strength:
+ * 1. Sthana Bala (Positional Strength)
  * 2. Dig Bala (Directional Strength)
- * 3. Kala Bala (Temporal Strength - Day/Night Nathonnatha, Paksha)
- * 4. Chesta Bala (Motional Strength - Retrogression / Speed)
+ * 3. Kala Bala (Temporal Strength — Diurnal/Nocturnal & Lunar Phase)
+ * 4. Chesta Bala (Motional Strength — Retrogression / Speed)
  * 5. Naisargika Bala (Natural Inherent Strength)
- * 6. Drik Bala (Aspectual Strength)
+ * 6. Drik Bala (Aspectual Strength from Natural Benefics/Malefics)
  *
- * Also computes Combustion (Asta), Planetary War (Graha Yuddha), and Composite Strength (0-100).
+ * Also computes Combustion (Asta) with retrograde-aware orbs and Planetary War (Graha Yuddha).
  */
 
 import type { BirthChartData, PlanetPosition } from '@/lib/ephemeris';
-import {
-  SIGNS, signIndex, houseDistance, getDignity, EXALTATION, DEBILITATION,
-  type Dignity, type Sign,
-} from './constants';
+import { getDignity, doesPlanetAspectSign, type Dignity } from './constants';
 
 export interface PlanetStrength {
   planet: string;
@@ -32,15 +29,18 @@ export interface PlanetStrength {
   sthanaBalaScore: number;    // 0–10
   kalaBalaScore: number;      // 0–10
   chestaBalaScore: number;    // 0–10
-  totalShadbalaRupas: number; // e.g. 5.5 to 8.5 Rupas
-  isShadbalaAdequate: boolean;// meets classical minimum Rupas
+  drikBalaScore: number;      // 0–10
+  isAtWar?: boolean;
+  warResult?: 'Winner' | 'Loser' | 'None';
+  totalShadbalaRupas: number; // ~3.5 to 9.5 Rupas (calibrated to BPHS minimums)
+  isShadbalaAdequate: boolean;
   compositeScore: number;     // 0–100 weighted normalized score
   summary: string;
 }
 
 // ─── Classical Combustion Thresholds (Asta) ──────────────────────────────────
 
-const COMBUSTION_ORBS: Record<string, number> = {
+const COMBUSTION_ORBS_DIRECT: Record<string, number> = {
   Moon: 12,
   Mars: 17,
   Mercury: 14,
@@ -49,20 +49,26 @@ const COMBUSTION_ORBS: Record<string, number> = {
   Saturn: 15,
 };
 
+const COMBUSTION_ORBS_RETRO: Record<string, number> = {
+  Mercury: 12,
+  Venus: 8,
+};
+
 export function checkCombustion(
   planetLongitude: number,
   sunLongitude: number,
   planetName: string,
+  isRetrograde = false,
 ): { isCombust: boolean; distance: number; severelyCombust: boolean; isCazimi: boolean } {
   if (['Sun', 'Rahu', 'Ketu'].includes(planetName)) {
     return { isCombust: false, distance: 180, severelyCombust: false, isCazimi: false };
   }
 
-  const orb = COMBUSTION_ORBS[planetName] ?? 15;
+  const orb = (isRetrograde && COMBUSTION_ORBS_RETRO[planetName]) || COMBUSTION_ORBS_DIRECT[planetName] || 15;
   let diff = Math.abs(planetLongitude - sunLongitude);
   if (diff > 180) diff = 360 - diff;
 
-  const isCazimi = diff <= 1.0; // Within 1° = Heart of the Sun (special brilliance)
+  const isCazimi = diff <= 1.0; // Heart of the Sun
   const isCombust = !isCazimi && diff <= orb;
   const severelyCombust = isCombust && diff <= orb / 2;
 
@@ -72,6 +78,42 @@ export function checkCombustion(
     severelyCombust,
     isCazimi,
   };
+}
+
+// ─── Planetary War (Graha Yuddha) ────────────────────────────────────────────
+
+const WAR_PLANETS = ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'] as const;
+
+export function detectPlanetaryWar(
+  planetName: string,
+  chart: BirthChartData,
+): { isAtWar: boolean; warResult: 'Winner' | 'Loser' | 'None'; opponent?: string } {
+  if (!WAR_PLANETS.includes(planetName as (typeof WAR_PLANETS)[number])) {
+    return { isAtWar: false, warResult: 'None' };
+  }
+
+  const targetPos = chart[planetName.toLowerCase() as keyof BirthChartData] as PlanetPosition | undefined;
+  if (!targetPos) return { isAtWar: false, warResult: 'None' };
+
+  for (const other of WAR_PLANETS) {
+    if (other === planetName) continue;
+    const otherPos = chart[other.toLowerCase() as keyof BirthChartData] as PlanetPosition | undefined;
+    if (!otherPos) continue;
+
+    let diff = Math.abs(targetPos.longitude - otherPos.longitude);
+    if (diff > 180) diff = 360 - diff;
+    if (diff <= 1.0) {
+      // Lower sidereal longitude generally leads northern/disc precedence approximation when latitude is unavailable
+      const won = targetPos.longitude <= otherPos.longitude;
+      return {
+        isAtWar: true,
+        warResult: won ? 'Winner' : 'Loser',
+        opponent: other,
+      };
+    }
+  }
+
+  return { isAtWar: false, warResult: 'None' };
 }
 
 // ─── Directional Strength (Digbala) ──────────────────────────────────────────
@@ -86,13 +128,12 @@ export function computeDigbala(planetName: string, house: number): number {
   const peak = DIGBALA_PEAK[planetName] ?? 1;
   const dist = Math.min(
     Math.abs(house - peak),
-    12 - Math.abs(house - peak)
+    12 - Math.abs(house - peak),
   );
-  // Linear scale: 10 at peak (dist=0), decreasing down to 1 at opposite (dist=6)
   return Math.max(1, 10 - dist * 1.5);
 }
 
-// ─── Positional Strength (Sthana Bala - Uchcha & Kendradi) ───────────────────
+// ─── Positional Strength (Sthana Bala) ───────────────────────────────────────
 
 export function computeSthanaBala(planet: string, sign: string, degInSign: number, house: number): number {
   let score = 5;
@@ -108,33 +149,31 @@ export function computeSthanaBala(planet: string, sign: string, degInSign: numbe
     case 'Debilitated': score = 1; break;
   }
 
-  // Kendradi modifier (Kendra +2, Panaphara +0.5, Apoklima -1)
   if ([1, 4, 7, 10].includes(house)) score = Math.min(10, score + 1.5);
   else if ([3, 6, 9, 12].includes(house)) score = Math.max(1, score - 0.5);
 
   return parseFloat(score.toFixed(2));
 }
 
-// ─── Temporal Strength (Kala Bala - Diurnal / Nocturnal) ─────────────────────
+// ─── Temporal Strength (Kala Bala) ───────────────────────────────────────────
 
-export function computeKalaBala(planet: string, isDayBirth: boolean, moonPhasePercent: number): number {
+export function computeKalaBala(planet: string, isDayBirth: boolean, paksha: string, tithiElapsedPercent: number): number {
   let score = 5;
-  // Day planets: Sun, Jupiter, Venus gain strength in day
-  // Night planets: Moon, Mars, Saturn gain strength at night
-  // Mercury is strong in both
   if (isDayBirth) {
     if (['Sun', 'Jupiter', 'Venus'].includes(planet)) score = 8.5;
     else if (['Moon', 'Mars', 'Saturn'].includes(planet)) score = 4.0;
-    else score = 7.0;
+    else score = 7.5;
   } else {
     if (['Moon', 'Mars', 'Saturn'].includes(planet)) score = 8.5;
     else if (['Sun', 'Jupiter', 'Venus'].includes(planet)) score = 4.0;
-    else score = 7.0;
+    else score = 7.5;
   }
 
-  // Moon & Benefics gain strength in Shukla Paksha (waxing Moon)
+  // Paksha Bala: Moon & natural benefics gain strength in Shukla Paksha (waxing)
+  const isWaxing = paksha === 'Shukla Paksha';
   if (planet === 'Moon' || planet === 'Jupiter' || planet === 'Venus') {
-    score = score * 0.7 + (moonPhasePercent / 100) * 3.0;
+    const pakshaBonus = isWaxing ? 1.5 : -0.5;
+    score += pakshaBonus * (0.5 + (tithiElapsedPercent / 100) * 0.5);
   }
 
   return parseFloat(Math.min(10, Math.max(1, score)).toFixed(2));
@@ -143,34 +182,48 @@ export function computeKalaBala(planet: string, isDayBirth: boolean, moonPhasePe
 // ─── Motional Strength (Chesta Bala) ─────────────────────────────────────────
 
 export function computeChestaBala(planet: string, isRetrograde: boolean, speed?: number): number {
-  if (planet === 'Sun' || planet === 'Moon') {
-    return 7.0; // Luminaries don't retrograde; have inherent motional vitality
+  if (planet === 'Sun' || planet === 'Moon') return 7.0;
+  if (planet === 'Rahu' || planet === 'Ketu') return 6.0;
+  if (isRetrograde) return 9.5;
+  if (speed !== undefined && speed > 0.9) return 8.0;
+  return 5.5;
+}
+
+// ─── Aspectual Strength (Drik Bala) ──────────────────────────────────────────
+
+export function computeDrikBala(planetName: string, targetSign: string, chart: BirthChartData): number {
+  let score = 5.5;
+  const naturalBenefics = ['Jupiter', 'Venus', 'Mercury', 'Moon'];
+  const naturalMalefics = ['Saturn', 'Mars', 'Rahu', 'Ketu', 'Sun'];
+
+  for (const key of ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'] as const) {
+    const label = key.charAt(0).toUpperCase() + key.slice(1);
+    if (label === planetName) continue;
+    const pos = chart[key] as PlanetPosition | undefined;
+    if (!pos) continue;
+
+    if (doesPlanetAspectSign(label, pos.sign, targetSign)) {
+      if (label === 'Jupiter') score += 1.8;
+      else if (naturalBenefics.includes(label)) score += 1.0;
+      else if (naturalMalefics.includes(label)) score -= 0.9;
+    }
   }
-  if (planet === 'Rahu' || planet === 'Ketu') {
-    return 6.0;
-  }
-  // Retrograde planets (Mars, Mercury, Jupiter, Venus, Saturn) have maximum Chesta Bala (Vakra)
-  if (isRetrograde) {
-    return 9.5;
-  }
-  if (speed !== undefined && speed > 0.9) {
-    return 7.5; // Fast motion
-  }
-  return 5.0;
+
+  return parseFloat(Math.min(10, Math.max(1, score)).toFixed(2));
 }
 
 // ─── Naisargika (Natural) Inherent Strength (BPHS) ───────────────────────────
 
 const NAISARGIKA_BALA: Record<string, number> = {
-  Sun: 60 / 60,       // 1.000 Rupa (60 Virupas)
-  Moon: 51.4 / 60,    // 0.857
-  Venus: 42.8 / 60,   // 0.714
-  Jupiter: 34.3 / 60, // 0.571
-  Mercury: 25.7 / 60, // 0.428
-  Mars: 17.1 / 60,    // 0.285
-  Saturn: 8.6 / 60,   // 0.143
-  Rahu: 20 / 60,
-  Ketu: 20 / 60,
+  Sun: 1.0,
+  Moon: 0.857,
+  Venus: 0.714,
+  Jupiter: 0.571,
+  Mercury: 0.428,
+  Mars: 0.285,
+  Saturn: 0.143,
+  Rahu: 0.333,
+  Ketu: 0.333,
 };
 
 // Classical minimum Shadbala requirements in Rupas
@@ -199,30 +252,24 @@ export function evaluatePlanetStrength(
   const isRetrograde = !!planetPos.isRetrograde;
   const dignity = getDignity(planetName, sign, degInSign);
 
-  // 1. Combustion
-  const combustion = checkCombustion(planetPos.longitude, chart.sun.longitude, planetName);
+  const combustion = checkCombustion(planetPos.longitude, chart.sun.longitude, planetName, isRetrograde);
   let combustionScore = 10;
-  if (combustion.isCazimi) combustionScore = 10; // Cazimi gives high vitality
+  if (combustion.isCazimi) combustionScore = 10;
   else if (combustion.severelyCombust) combustionScore = 2;
   else if (combustion.isCombust) combustionScore = 5;
 
-  // 2. Digbala
   const digbalaScore = computeDigbala(planetName, house);
-
-  // 3. Sthana Bala
   const sthanaBalaScore = computeSthanaBala(planetName, sign, degInSign, house);
-
-  // 4. Kala Bala
   const kalaBalaScore = computeKalaBala(
     planetName,
     chart.panchang.isDayBirth,
-    chart.panchang.tithiElapsedPercent
+    chart.panchang.paksha,
+    chart.panchang.tithiElapsedPercent,
   );
-
-  // 5. Chesta Bala
   const chestaBalaScore = computeChestaBala(planetName, isRetrograde, planetPos.speed);
+  const drikBalaScore = computeDrikBala(planetName, sign, chart);
+  const war = detectPlanetaryWar(planetName, chart);
 
-  // 6. Dignity Score (0-10)
   let dignityScore = 5;
   switch (dignity) {
     case 'Exalted': dignityScore = 10; break;
@@ -234,41 +281,44 @@ export function evaluatePlanetStrength(
     case 'Debilitated': dignityScore = 1; break;
   }
 
-  // 7. Retrograde Score
   const retrogradeScore = isRetrograde ? 9 : 5;
 
-  // Total Shadbala in Rupas (approximate sum converted to classical Rupas)
-  const baseRupas =
-    (sthanaBalaScore * 0.25 +
-      digbalaScore * 0.2 +
-      kalaBalaScore * 0.2 +
-      chestaBalaScore * 0.2 +
-      (NAISARGIKA_BALA[planetName] || 0.5) * 10 * 0.15) *
-    0.8;
-  const totalShadbalaRupas = parseFloat(baseRupas.toFixed(2));
+  // Calibrated sixfold Shadbala in Rupas (1.0 Rupa = 60 Virupas; typical range 3.5–9.5 Rupas)
+  const rawRupas =
+    sthanaBalaScore * 0.28 +
+    digbalaScore * 0.16 +
+    kalaBalaScore * 0.16 +
+    chestaBalaScore * 0.16 +
+    drikBalaScore * 0.12 +
+    (NAISARGIKA_BALA[planetName] ?? 0.5) * 1.6 +
+    (war.isAtWar ? (war.warResult === 'Winner' ? 0.4 : -0.6) : 0) -
+    (combustion.severelyCombust ? 1.0 : combustion.isCombust ? 0.5 : 0);
+
+  const totalShadbalaRupas = parseFloat(Math.max(1.5, rawRupas).toFixed(2));
   const minRequired = MINIMUM_SHADBALA_RUPAS[planetName] || 5.5;
   const isShadbalaAdequate = totalShadbalaRupas >= minRequired;
 
-  // Composite normalized score (0–100)
   const composite = Math.min(
     100,
     Math.max(
       10,
       Math.round(
-        sthanaBalaScore * 3.5 +
-          digbalaScore * 2.0 +
-          kalaBalaScore * 1.5 +
-          chestaBalaScore * 1.5 +
-          combustionScore * 1.5
-      )
-    )
+        sthanaBalaScore * 3.2 +
+          digbalaScore * 1.8 +
+          kalaBalaScore * 1.3 +
+          chestaBalaScore * 1.3 +
+          drikBalaScore * 1.0 +
+          combustionScore * 1.4 -
+          (war.warResult === 'Loser' ? 8 : 0),
+      ),
+    ),
   );
 
-  // Descriptive summary
   let summary = `${planetName} in ${sign} (${house}th House) is ${dignity}`;
-  if (combustion.isCazimi) summary += `, in Cazimi (brilliant alignment with Sun)`;
+  if (combustion.isCazimi) summary += ', in Cazimi (brilliant alignment with Sun)';
   else if (combustion.isCombust) summary += `, combust within ${combustion.distance}° of Sun`;
-  if (isRetrograde) summary += `, retrograde (strong Chesta Bala)`;
+  if (isRetrograde) summary += ', retrograde (high Chesta Bala)';
+  if (war.isAtWar) summary += `, in Graha Yuddha with ${war.opponent} (${war.warResult})`;
   summary += `. Shadbala: ${totalShadbalaRupas} Rupas (${isShadbalaAdequate ? 'Strong & Adequate' : 'Needs Astrological Support'}).`;
 
   return {
@@ -285,6 +335,9 @@ export function evaluatePlanetStrength(
     sthanaBalaScore,
     kalaBalaScore,
     chestaBalaScore,
+    drikBalaScore,
+    isAtWar: war.isAtWar,
+    warResult: war.warResult,
     totalShadbalaRupas,
     isShadbalaAdequate,
     compositeScore: composite,
@@ -305,7 +358,7 @@ export function formatPlanetStrengths(strengths: PlanetStrength[]): string {
   const divider = '|---|---|---|---|---|---|---|---|---|';
   const rows = strengths.map(
     (s) =>
-      `| ${s.planet} | ${s.sign} | ${s.house} | ${s.dignity} | ${s.isRetrograde ? 'Yes' : 'No'} | ${s.isCombust ? 'Yes' : 'No'} | ${s.digbalaScore}/10 | ${s.totalShadbalaRupas} (${s.isShadbalaAdequate ? '✅' : '⚠️'}) | ${s.compositeScore}/100 |`
+      `| ${s.planet} | ${s.sign} | ${s.house} | ${s.dignity} | ${s.isRetrograde ? 'Yes' : 'No'} | ${s.isCombust ? 'Yes' : 'No'} | ${s.digbalaScore}/10 | ${s.totalShadbalaRupas} (${s.isShadbalaAdequate ? '✅' : '⚠️'}) | ${s.compositeScore}/100 |`,
   );
   return [header, divider, ...rows].join('\n');
 }

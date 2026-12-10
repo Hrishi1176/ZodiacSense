@@ -13,6 +13,11 @@ export interface KootaResult {
   assessment: string;
 }
 
+export interface AshtakootOptions {
+  partner1Role?: 'groom' | 'bride' | 'neutral';
+  partner2Role?: 'groom' | 'bride' | 'neutral';
+}
+
 export interface AshtakootResult {
   kootas: KootaResult[];
   totalScore: number;
@@ -20,7 +25,10 @@ export interface AshtakootResult {
   verdict: 'Excellent' | 'Good' | 'Moderate' | 'Challenging';
   verdictDetail: string;
   nadiDosha: boolean;
+  nadiCancelled: boolean;
   bhakootDosha: boolean;
+  bhakootCancelled: boolean;
+  cancellations: string[];
   manglik: {
     partner1: { isManglik: boolean; marsHouseFromLagna: number; severity: string };
     partner2: { isManglik: boolean; marsHouseFromLagna: number; severity: string };
@@ -37,10 +45,10 @@ function verdictFromScore(total: number): AshtakootResult['verdict'] {
 }
 
 function verdictDetail(score: number): string {
-  if (score >= 33) return 'Highly auspicious match (33+ guns) — strong foundation for marriage.';
-  if (score >= 25) return 'Good compatibility (25–32 guns) — favorable with minor adjustments.';
-  if (score >= 18) return 'Moderate compatibility (18–24 guns) — workable with conscious effort and remedies.';
-  return 'Below traditional minimum (under 18 guns) — significant differences; remedies and expert consultation advised.';
+  if (score >= 33) return 'Highly auspicious match (33+ guns) — strong harmony across mind, values, and daily life.';
+  if (score >= 25) return 'Good compatibility (25–32 guns) — solid foundation with minor differences easily balanced.';
+  if (score >= 18) return 'Moderate compatibility (18–24 guns) — workable with mutual understanding and patience.';
+  return 'Below traditional threshold (under 18 guns) — clear differences in temperament; thoughtful discussion advised.';
 }
 
 export function computeAshtakoot(
@@ -48,13 +56,20 @@ export function computeAshtakoot(
   chart2: BirthChartData,
   partner1Name: string,
   partner2Name: string,
+  options?: AshtakootOptions,
 ): AshtakootResult {
-  const boy = chart1;
-  const girl = chart2;
+  const swapForVarna = options?.partner1Role === 'bride' && options?.partner2Role === 'groom';
+  const neutralVarna = options?.partner1Role === 'neutral' || options?.partner2Role === 'neutral';
+
+  const boy = swapForVarna ? chart2 : chart1;
+  const girl = swapForVarna ? chart1 : chart2;
+  const boyName = swapForVarna ? partner2Name : partner1Name;
+  const girlName = swapForVarna ? partner1Name : partner2Name;
+
   const boyNakIdx = nakshatraIndex(boy.nakshatra.name);
   const girlNakIdx = nakshatraIndex(girl.nakshatra.name);
 
-  const varna = varnaScore(boy.moon.sign, girl.moon.sign);
+  const varna = varnaScore(boy.moon.sign, girl.moon.sign, neutralVarna);
   const vashya = vashyaScore(boy.moon.sign, girl.moon.sign);
   const tara = taraScore(boyNakIdx, girlNakIdx);
   const yoni = yoniScore(boyNakIdx, girlNakIdx);
@@ -65,60 +80,73 @@ export function computeAshtakoot(
   const girlGana = getGana(girlNakIdx);
   const gana = ganaScore(boyGana, girlGana);
   const bhakoot = bhakootScore(boy.moon.sign, girl.moon.sign);
-  const nadi = nadiScore(boyNakIdx, girlNakIdx);
+  const nadi = nadiScore(boyNakIdx, girlNakIdx, {
+    boyMoonSign: boy.moon.sign,
+    girlMoonSign: girl.moon.sign,
+    boyPada: boy.nakshatra.pada,
+    girlPada: girl.nakshatra.pada,
+  });
+
+  const cancellations: string[] = [];
+  if (bhakoot.cancelled && bhakoot.cancellationReason) cancellations.push(bhakoot.cancellationReason);
+  if (nadi.cancelled && nadi.cancellationReason) cancellations.push(nadi.cancellationReason);
 
   const kootas: KootaResult[] = [
     {
-      name: 'Varna (Spiritual)',
+      name: 'Varna (Values & Outlook)',
       maxPoints: 1,
       score: varna,
-      assessment: `${partner1Name} varna rank ${getVarna(boy.moon.sign)} vs ${partner2Name} ${getVarna(girl.moon.sign)} — ${varna ? 'compatible' : 'mismatch'}.`,
+      assessment: `${boyName} rank ${getVarna(boy.moon.sign)} vs ${girlName} ${getVarna(girl.moon.sign)} — ${varna ? 'compatible' : 'different pace'}.`,
     },
     {
       name: 'Vashya (Mutual Attraction)',
       maxPoints: 2,
       score: vashya,
-      assessment: `Moon signs ${boy.moon.sign} & ${girl.moon.sign} — vashya coefficient ${vashya}/2.`,
+      assessment: `Moon signs ${boy.moon.sign} & ${girl.moon.sign} — harmony score ${vashya}/2.`,
     },
     {
-      name: 'Tara (Health & Longevity)',
+      name: 'Tara (Well-being & Fortune)',
       maxPoints: 3,
       score: tara.score,
-      assessment: `Tara: ${partner1Name}→${partner2Name}: ${tara.boyToGirl}; reverse: ${tara.girlToBoy}.`,
+      assessment: `Birth stars: ${boyName}→${girlName} (${tara.boyToGirl}); reverse (${tara.girlToBoy}).`,
     },
     {
-      name: 'Yoni (Temperament)',
+      name: 'Yoni (Intimacy & Nature)',
       maxPoints: 4,
       score: yoni.score,
-      assessment: `${partner1Name} (${yoni.boyYoni}) & ${partner2Name} (${yoni.girlYoni}) — ${yoni.score}/4.`,
+      assessment: `${boyName} (${yoni.boyYoni}) & ${girlName} (${yoni.girlYoni}) — ${yoni.score}/4.`,
     },
     {
-      name: 'Graha Maitri (Mental)',
+      name: 'Graha Maitri (Mental Friendship)',
       maxPoints: 5,
       score: grahaMaitri,
       assessment: `Moon lords ${boyLord} & ${girlLord} — friendship score ${grahaMaitri}/5.`,
     },
     {
-      name: 'Gana (Temperament Nature)',
+      name: 'Gana (Daily Temperament)',
       maxPoints: 6,
       score: gana,
-      assessment: `${partner1Name} (${boyGana}) & ${partner2Name} (${girlGana}) — ${gana}/6.`,
+      assessment: `${boyName} (${boyGana}) & ${girlName} (${girlGana}) — ${gana}/6.`,
     },
     {
-      name: 'Bhakoot (Emotional)',
+      name: 'Bhakoot (Emotional Flow)',
       maxPoints: 7,
       score: bhakoot.score,
-      assessment: bhakoot.dosha
-        ? `Bhakoot dosha — Moons ${bhakoot.distance} houses apart (0/7).`
-        : `No Bhakoot dosha — Moons harmoniously placed (${bhakoot.score}/7).`,
+      assessment: bhakoot.cancelled
+        ? `${bhakoot.cancellationReason} (${bhakoot.score}/7).`
+        : bhakoot.dosha
+          ? `Moons ${bhakoot.distance} houses apart — emotional adjustment needed (0/7).`
+          : `Moons placed harmoniously (${bhakoot.score}/7).`,
     },
     {
-      name: 'Nadi (Health & Progeny)',
+      name: 'Nadi (Health & Family Bond)',
       maxPoints: 8,
       score: nadi.score,
-      assessment: nadi.dosha
-        ? `Nadi dosha — both ${nadi.boyNadi} nadi (0/8). Remedies recommended.`
-        : `Different nadis (${nadi.boyNadi} & ${nadi.girlNadi}) — ${nadi.score}/8.`,
+      assessment: nadi.cancelled
+        ? `${nadi.cancellationReason} (${nadi.score}/8).`
+        : nadi.dosha
+          ? `Same ${nadi.boyNadi} nadi — health check & care advised (0/8).`
+          : `Different nadis (${nadi.boyNadi} & ${nadi.girlNadi}) — ${nadi.score}/8.`,
     },
   ];
 
@@ -129,9 +157,15 @@ export function computeAshtakoot(
 
   const bothManglik = analysis1.manglik.isManglik && analysis2.manglik.isManglik;
   const oneManglik = analysis1.manglik.isManglik !== analysis2.manglik.isManglik;
-  let manglikNote = 'Neither partner has Mangal dosha.';
-  if (bothManglik) manglikNote = 'Both partners are Manglik — dosha mutually cancelled per classical rules.';
-  else if (oneManglik) manglikNote = 'One partner is Manglik — partial dosha; remedies or matching consultation advised.';
+  const mitigatedSingle = oneManglik && (
+    (analysis1.manglik.isManglik && analysis1.manglik.cancellation.startsWith('Mitigated:')) ||
+    (analysis2.manglik.isManglik && analysis2.manglik.cancellation.startsWith('Mitigated:'))
+  );
+
+  let manglikNote = 'Neither partner has Mangal Dosha.';
+  if (bothManglik) manglikNote = 'Both partners share Manglik energy — naturally balanced.';
+  else if (mitigatedSingle) manglikNote = 'One partner has Manglik placement, and it is naturally softened/mitigated by planetary support.';
+  else if (oneManglik) manglikNote = 'One partner has Manglik placement — calm communication and simple patience practices help.';
 
   return {
     kootas,
@@ -140,7 +174,10 @@ export function computeAshtakoot(
     verdict: verdictFromScore(totalScore),
     verdictDetail: verdictDetail(totalScore),
     nadiDosha: nadi.dosha,
+    nadiCancelled: nadi.cancelled,
     bhakootDosha: bhakoot.dosha,
+    bhakootCancelled: bhakoot.cancelled,
+    cancellations,
     manglik: {
       partner1: {
         isManglik: analysis1.manglik.isManglik,
@@ -152,7 +189,7 @@ export function computeAshtakoot(
         marsHouseFromLagna: analysis2.manglik.marsHouseFromLagna,
         severity: analysis2.manglik.severity,
       },
-      compatible: !oneManglik || bothManglik,
+      compatible: !oneManglik || bothManglik || mitigatedSingle,
       note: manglikNote,
     },
   };

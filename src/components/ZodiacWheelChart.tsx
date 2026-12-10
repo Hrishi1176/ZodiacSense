@@ -1,17 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  TbPlanet, TbSunMoon, TbComet,
-} from 'react-icons/tb';
+import { TbPlanet, TbSunMoon, TbComet } from 'react-icons/tb';
 import { FaSun, FaMoon, FaMars, FaMercury, FaVenus, FaStar } from 'react-icons/fa';
 import type { IconType } from 'react-icons';
 import GoldDefs from './GoldDefs';
-import { SIGN_ICONS } from './ZodiacIcons';
 import styles from './ZodiacWheelChart.module.css';
-
-// ─── Types ──────────────────────────────────────────────────────────────────
 
 export interface WheelPlanet {
   planet: string;
@@ -26,52 +21,58 @@ interface ZodiacWheelChartProps {
   planets: WheelPlanet[];
 }
 
-// ─── Constants ──────────────────────────────────────────────────────────────
-
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 
+const SIMPLE_HOUSE_LABEL: Record<number, string> = {
+  1: 'Self & Health',
+  2: 'Savings & Family',
+  3: 'Courage & Skills',
+  4: 'Home & Peace',
+  5: 'Study & Children',
+  6: 'Work & Daily Routine',
+  7: 'Marriage & Partners',
+  8: 'Deep Changes',
+  9: 'Luck & Learning',
+  10: 'Career & Respect',
+  11: 'Income & Friends',
+  12: 'Rest & Travel',
+};
 
-/** Friendly planet icons (shared with the report table / South Indian grid) */
 export const PLANET_ICONS: Record<string, IconType> = {
   Sun: FaSun, Moon: FaMoon, Mars: FaMars, Mercury: FaMercury,
   Jupiter: FaStar, Venus: FaVenus, Saturn: TbPlanet, Rahu: TbSunMoon, Ketu: TbComet,
 };
 
-/** Brand colours for each planet icon */
 export const PLANET_ICON_COLORS: Record<string, string> = {
   Sun: '#fbbf24', Moon: '#e2e8f0', Mars: '#ef4444', Mercury: '#34d399',
   Jupiter: '#f59e0b', Venus: '#f472b6', Saturn: '#a78bfa', Rahu: '#94a3b8', Ketu: '#22d3ee',
 };
 
-// Geometry (SVG viewBox 0 0 440 440)
 const CX = 220;
 const CY = 220;
-const R_OUTER_RING = 214;   // decorative spinning dashed ring
-const R_TICK_OUT = 209;     // sign boundary tick outer end
-const R_TICK_IN = 203;      // sign boundary tick inner end
-const R_BAND_OUT = 202;     // sign band outer radius
-const R_BAND_IN = 148;      // sign band inner radius
-const R_GLYPH = 175;        // rashi name radius
-const R_HOUSE = 137;        // house number radius
-const R_PLANET = 104;       // primary planet orbit
-const R_PLANET_ALT = 80;    // secondary orbit (crowded signs)
-const R_CENTER = 60;        // lagna core radius
+const R_OUTER_RING = 214;
+const R_TICK_OUT = 209;
+const R_TICK_IN = 203;
+const R_BAND_OUT = 202;
+const R_BAND_IN = 148;
+const R_GLYPH = 175;
+const R_HOUSE = 137;
+const R_PLANET = 104;
+const R_PLANET_ALT = 80;
+const R_CENTER = 60;
 
 const DEG = Math.PI / 180;
 
-/** Polar → cartesian. Angle in degrees, 0° = up, increasing = counter-clockwise. */
 function polar(angleDeg: number, radius: number): { x: number; y: number } {
-  const rad = (-90 - angleDeg) * DEG; // rotate so 0 = top, positive = counter-clockwise
+  const rad = (-90 - angleDeg) * DEG;
   return { x: CX + radius * Math.cos(rad), y: CY + radius * Math.sin(rad) };
 }
 
-/** Annular sector (wedge) path between two radii and two angles (degrees). */
 function wedgePath(a0: number, a1: number, rOut: number, rIn: number): string {
   const p1 = polar(a0, rOut);
   const p2 = polar(a1, rOut);
   const p3 = polar(a1, rIn);
   const p4 = polar(a0, rIn);
-  // a1 > a0 means counter-clockwise in our convention → sweep 0 in SVG (y-down)
   return [
     `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
     `A ${rOut} ${rOut} 0 0 0 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
@@ -81,7 +82,6 @@ function wedgePath(a0: number, a1: number, rOut: number, rIn: number): string {
   ].join(' ');
 }
 
-/** Halo colour coding by dignity (green = comfortable, red = struggling) */
 function dignityHaloClass(dignity?: string): string {
   if (dignity === 'Exalted') return styles.plExalted;
   if (dignity === 'Debilitated') return styles.plDebilitated;
@@ -89,7 +89,6 @@ function dignityHaloClass(dignity?: string): string {
   return styles.plNeutral;
 }
 
-/** Icon colour coding by dignity */
 function dignityIconClass(dignity?: string): string {
   if (dignity === 'Exalted') return styles.piStrong;
   if (dignity === 'Debilitated') return styles.piWeak;
@@ -97,17 +96,14 @@ function dignityIconClass(dignity?: string): string {
   return styles.piNeutral;
 }
 
-// ─── Component ──────────────────────────────────────────────────────────────
-
 export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChartProps) {
   const { t } = useTranslation();
+  const [selectedPlanet, setSelectedPlanet] = useState<WheelPlanet | null>(null);
   const signName = (s: string) => t(`signs.${s}`, s);
   const planetName = (p: string) => t(`planets.${p}`, p);
   const ascIdx = Math.max(0, SIGNS.indexOf(ascendant));
   const ascSlug = (ascendant || 'aries').toLowerCase().trim();
-  const CenterSignIcon = SIGN_ICONS[ascIdx];
 
-  // House k (0-based) → sign index; house 1 = ascendant sign, counter-clockwise
   const sectors = useMemo(() => {
     return Array.from({ length: 12 }, (_, k) => ({
       house: k + 1,
@@ -116,7 +112,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
     }));
   }, [ascIdx]);
 
-  // Group planets by sign
   const planetsBySign = useMemo(() => {
     const map = new Map<string, WheelPlanet[]>();
     for (const p of planets) {
@@ -127,7 +122,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
     return map;
   }, [planets]);
 
-  // Compute planet placements (angle + radius) per sector
   const placements = useMemo(() => {
     const result: Array<{ planet: WheelPlanet; angle: number; radius: number; delay: number; showLabel: boolean }> = [];
     let i = 0;
@@ -138,7 +132,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
         const spread = Math.min(16, 40 / Math.max(1, n));
         const angle = sector.centerAngle + (j - (n - 1) / 2) * spread;
         const radius = n > 4 ? (j % 2 === 0 ? R_PLANET : R_PLANET_ALT) : R_PLANET;
-        // Labels only when the sector is uncrowded, so they never overlap
         result.push({ planet: p, angle, radius, delay: 0.35 + i * 0.07, showLabel: n <= 2 });
         i += 1;
       });
@@ -175,13 +168,9 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
           </clipPath>
         </defs>
 
-        {/* Opaque dark disc — keeps the wheel readable over the moving video */}
         <circle cx={CX} cy={CY} r={R_OUTER_RING + 6} className={styles.wheelDisc} />
-
-        {/* Ambient background glow */}
         <circle cx={CX} cy={CY} r={R_OUTER_RING + 6} fill="url(#zwBg)" />
 
-        {/* Spinning outer dashed ring — "live" feel */}
         <circle
           className={styles.spinRing}
           cx={CX}
@@ -203,7 +192,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
           strokeWidth="0.6"
         />
 
-        {/* 12 quiet sign-boundary markers (no technical degree ticks) */}
         <g>
           {Array.from({ length: 12 }, (_, i) => {
             const a = i * 30 + 15;
@@ -223,7 +211,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
           })}
         </g>
 
-        {/* Sign sectors (house 1 at top, counter-clockwise) */}
         {sectors.map((s, k) => {
           const isAsc = k === 0;
           const a0 = s.centerAngle - 15;
@@ -239,7 +226,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
                 d={wedgePath(a0, a1, R_BAND_OUT, R_BAND_IN)}
                 className={isAsc ? styles.sectorFillAsc : styles.sectorFill}
               />
-              {/* Sector separator line */}
               <line
                 x1={separator.x}
                 y1={separator.y}
@@ -248,7 +234,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
                 stroke="rgba(139,92,246,0.4)"
                 strokeWidth="0.8"
               />
-              {/* Rashi name in the user's selected language (text instead of icon) */}
               <text
                 x={glyphPos.x}
                 y={glyphPos.y}
@@ -258,7 +243,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
               >
                 {signName(SIGNS[s.signIdx])}
               </text>
-              {/* House number */}
               <text
                 x={housePos.x}
                 y={housePos.y}
@@ -272,18 +256,21 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
           );
         })}
 
-        {/* Orbit guides */}
         <circle cx={CX} cy={CY} r={R_BAND_IN} fill="none" stroke="rgba(56,189,248,0.3)" strokeWidth="0.9" />
         <circle cx={CX} cy={CY} r={R_PLANET + 16} fill="none" stroke="rgba(139,92,246,0.14)" strokeWidth="0.7" strokeDasharray="2 6" />
         <circle cx={CX} cy={CY} r={R_CENTER + 8} fill="none" stroke="rgba(139,92,246,0.25)" strokeWidth="0.8" />
 
-        {/* Planets — friendly icons with names + house */}
         {placements.map(({ planet, angle, radius, delay, showLabel }) => {
           const pos = polar(angle, radius);
           const PlanetIcon = PLANET_ICONS[planet.planet] || FaStar;
           const iconSize = showLabel ? 17 : 13;
           return (
-            <g key={planet.planet} className={styles.planet} style={{ animationDelay: `${delay}s` }}>
+            <g
+              key={planet.planet}
+              className={styles.planet}
+              style={{ animationDelay: `${delay}s`, cursor: 'pointer' }}
+              onClick={() => setSelectedPlanet(planet)}
+            >
               <title>{`${planetName(planet.planet)} — ${signName(planet.sign)} (${t('report_house')} ${planet.house})${planet.isRetrograde ? ` — ${t('report_retrograde')}` : ''}`}</title>
               <circle cx={pos.x} cy={pos.y} r="13" className={`${styles.planetHalo} ${dignityHaloClass(planet.dignity)}`} />
               <PlanetIcon
@@ -322,12 +309,9 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
           );
         })}
 
-        {/* Lagna core — friendly "your rising sign" */}
         <g className={styles.centerCore}>
           <circle cx={CX} cy={CY} r={R_CENTER} className={styles.centerFill} />
           <circle cx={CX} cy={CY} r={R_CENTER} fill="none" stroke="url(#zwRing)" strokeWidth="1.2" opacity="0.8" />
-          
-          {/* Circular sign medallion with gold ring */}
           <circle cx={CX} cy={CY - 16} r={21} className={styles.centerMedallionBg} />
           <image
             href={`/zodiacs/${ascSlug}.png`}
@@ -341,7 +325,6 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
           />
           <circle cx={CX} cy={CY - 16} r={21} className={styles.centerMedallionRing} />
 
-          {/* Subtitle & Title */}
           <text x={CX} y={CY + 18} className={styles.centerLabel} textAnchor="middle" dominantBaseline="central">
             {t('report_chart_center', 'Your Rising Sign')}
           </text>
@@ -351,7 +334,28 @@ export default function ZodiacWheelChart({ ascendant, planets }: ZodiacWheelChar
         </g>
       </svg>
 
-      {/* Plain-language legend */}
+      {selectedPlanet && (
+        <div
+          style={{
+            marginTop: '0.8rem',
+            padding: '0.75rem 1rem',
+            borderRadius: '12px',
+            background: 'rgba(15, 23, 42, 0.72)',
+            border: '1px solid rgba(139, 92, 246, 0.4)',
+            fontSize: '0.86rem',
+            color: 'var(--text-color-soft)',
+            textAlign: 'center',
+          }}
+        >
+          <strong style={{ color: 'var(--text-color-strong)' }}>
+            {planetName(selectedPlanet.planet)}
+          </strong>{' '}
+          — {signName(selectedPlanet.sign)} · {t('report_house')} {selectedPlanet.house} ({SIMPLE_HOUSE_LABEL[selectedPlanet.house] || ''})
+          {selectedPlanet.dignity ? ` · ${selectedPlanet.dignity}` : ''}
+          {selectedPlanet.isRetrograde ? ` (${t('report_retrograde')})` : ''}
+        </div>
+      )}
+
       <div className={styles.legend}>
         <span className={styles.legendItem}>
           <i className={`${styles.legendDot} ${styles.lgExalted}`} /> {t('dignity_exalted')}
