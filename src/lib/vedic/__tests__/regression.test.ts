@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 /**
  * Regression Test Framework for Vedic Astrology Calculations.
  *

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Volume2, Pause, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,10 +16,16 @@ function mapVoiceLang(lang?: string): string {
   return 'en-IN';
 }
 
+const emptySubscribe = () => () => {};
+
 export default function AudioReadAloud({ text, language }: AudioReadAloudProps) {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
-  const [supported] = useState(() => typeof window !== 'undefined' && 'speechSynthesis' in window);
+  const supported = useSyncExternalStore(
+    emptySubscribe,
+    () => typeof window !== 'undefined' && 'speechSynthesis' in window,
+    () => false,
+  );
 
   useEffect(() => {
     return () => {

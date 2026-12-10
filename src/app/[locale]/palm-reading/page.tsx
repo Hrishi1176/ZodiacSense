@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSession } from 'next-auth/react';
@@ -16,10 +16,17 @@ import { useToast } from '@/context/ToastContext';
 import type { PalmGeometryMetrics } from '@/lib/palmMetrics';
 import styles from './page.module.css';
 
+const emptySubscribe = () => () => {};
+
 export default function PalmReading() {
   const { t, i18n } = useTranslation();
   const { data: session } = useSession();
   const { showToast } = useToast();
+  const hasMediaDevices = useSyncExternalStore(
+    emptySubscribe,
+    () => typeof navigator !== 'undefined' && 'mediaDevices' in navigator,
+    () => true,
+  );
 
   const [leftHand, setLeftHand] = useState<string | null>(null);
   const [rightHand, setRightHand] = useState<string | null>(null);
@@ -106,7 +113,7 @@ export default function PalmReading() {
         {t('palm_subtitle')}
       </motion.p>
 
-      {typeof navigator !== 'undefined' && !('mediaDevices' in navigator) && (
+      {!hasMediaDevices && (
         <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: '12px', color: '#fbbf24', fontSize: '0.85rem', maxWidth: '500px', textAlign: 'center' }}>
           {t('palm_https_warning')}
         </div>

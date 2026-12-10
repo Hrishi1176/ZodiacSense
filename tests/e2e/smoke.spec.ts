@@ -192,6 +192,11 @@ test.describe('Suite D — E2E Smoke, Locale/Theme, Security & Plain-Language Fl
     await expect(page.getByText('Aarav, your chart shows steady work growth and clear thinking.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Listen in Simple Words/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Download PDF/i })).toBeVisible();
+
+    // Verify mobile viewport responsiveness even with rendered result, chart, and chat widget
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(mobileOverflow).toBe(false);
   });
 
   test('T-E2E-06: Horoscope renders Weekly timeframe + Plain Summary card on sign selection', async ({ page }) => {
@@ -289,5 +294,84 @@ test.describe('Suite D — E2E Smoke, Locale/Theme, Security & Plain-Language Fl
 
     await expect(page.getByText('30-Second Plain Summary')).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Aarav & Riya score 28/36 (78%) — Good Match')).toBeVisible();
+
+    // Verify 375px mobile layout stacks partner summary cards vertically with zero overflow
+    await page.setViewportSize({ width: 375, height: 812 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow).toBe(false);
+  });
+
+  test('T-E2E-08: Mobile 360x800 zero-overflow audit across Dashboard, Profile, Palm Reading, Auth & Legal pages', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await mockSession(page);
+    await page.route('**/api/dashboard', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          quotaStatus: {
+            limits: { palm_reading: 1, birth_chart: 10, marriage_bichar: 1, horoscope_daily: 1 },
+            usage: { palm_reading: 0, birth_chart: 1, marriage_bichar: 0, horoscope_daily: 0 },
+            remaining: { palm_reading: 1, birth_chart: 9, marriage_bichar: 1, horoscope_daily: 1 },
+          },
+          analytics: {
+            summary: '### Overall Harmony\n\n| Area | Status | Notes |\n| --- | --- | --- |\n| Career | Strong | Steady progress this quarter. |',
+          },
+          readings: [
+            {
+              _id: '65f1a2b3c4d5e6f7a8b9c0d2',
+              type: 'birth_chart',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              result: 'Sample birth chart guidance',
+            },
+          ],
+        }),
+      });
+    });
+
+    await page.route('**/api/user/profile', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          birthDetails: { name: 'Aarav', date: '1994-06-15', time: '12:00', timeUnknown: true, location: 'Kolkata' },
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 360, height: 800 });
+
+    // Open and close mobile drawer menu on home page first
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('radiogroup', { name: 'Select Language' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close menu' }).click();
+
+    const routes = ['/dashboard', '/profile', '/palm-reading', '/privacy-policy'];
+    for (const r of routes) {
+      await page.goto(r);
+      await expect(page.locator('.main-content')).toBeVisible();
+      const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+      expect(hasOverflow, `Horizontal overflow detected on ${r} at 360x800`).toBe(false);
+    }
+
+    // Palm reading mobile Left/Right tab switch works on mobile
+    await page.goto('/palm-reading');
+    await page.getByRole('button', { name: /Right/i }).first().click();
+
+    // Auth routes unauthenticated at 360x800
+    await page.route('**/api/auth/session', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    });
+    for (const authRoute of ['/auth/login', '/auth/register']) {
+      await page.goto(authRoute);
+      await expect(page.locator('form')).toBeVisible();
+      const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+      expect(hasOverflow, `Horizontal overflow detected on ${authRoute} at 360x800`).toBe(false);
+    }
+
+    expect(pageErrors).toEqual([]);
   });
 });
