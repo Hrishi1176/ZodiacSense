@@ -12,6 +12,7 @@
  * Or integrate with Jest/Vitest as needed.
  */
 
+import { describe, it, expect } from 'vitest';
 import { computeBirthChart } from '@/lib/ephemeris';
 import { analyzeChart, analyzeManglik } from '@/lib/vedic/chart-analysis';
 import { detectAllDoshas } from '@/lib/vedic/doshas';
@@ -145,6 +146,13 @@ function runSingleTest(tc: TestCase): TestResult {
   const strengths = computeAllPlanetStrengths(chart);
   const vargottama = getVargottamaPlanets(chart);
 
+  if (!divisional.D9?.ascendant) {
+    failures.push('Missing Navamsa ascendant');
+  }
+  if (strengths.length !== 9) {
+    failures.push(`Expected 9 planet strengths, got ${strengths.length}`);
+  }
+
   // Step 3: Validate expectations
   const exp = tc.expectations;
 
@@ -194,7 +202,9 @@ function runSingleTest(tc: TestCase): TestResult {
   // Planet-in-sign checks
   if (exp.planetInSign) {
     for (const [planetKey, expectedSign] of Object.entries(exp.planetInSign)) {
-      const actualSign = (chart[planetKey as keyof typeof chart] as any)?.sign;
+      const entry = chart[planetKey as keyof typeof chart];
+      const actualSign =
+        entry && typeof entry === 'object' && 'sign' in entry ? (entry as { sign?: string }).sign : undefined;
       if (actualSign && actualSign !== expectedSign) {
         failures.push(`${planetKey} sign: expected ${expectedSign}, got ${actualSign}`);
       }
@@ -202,16 +212,14 @@ function runSingleTest(tc: TestCase): TestResult {
   }
 
   // Step 4: Build structured analysis (verify it doesn't crash)
-  let structuredOK = true;
   try {
     const sa = buildStructuredAnalysis(chart);
     const json = buildAnalysisJSON(sa);
     if (json.length < 100) {
       failures.push('Structured analysis JSON suspiciously short');
     }
-  } catch (e: any) {
-    failures.push(`Structured analysis crashed: ${e.message}`);
-    structuredOK = false;
+  } catch (e: unknown) {
+    failures.push(`Structured analysis crashed: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   return {
@@ -393,7 +401,19 @@ function main() {
   process.exit(failed > 0 ? 1 : 0);
 }
 
-// Run if executed directly
-if (require.main === module) {
+// Run under Vitest when executing `npm test`
+describe('Historical Vedic Chart Regressions', () => {
+  it('All golden historical chart, Manglik, and Muhurta regression cases pass', () => {
+    const { failed, results } = runAllRegressionTests();
+    const failedDetails = results
+      .filter((r) => !r.passed)
+      .map((r) => `${r.name}: ${r.failures.join('; ')}`);
+    expect(failedDetails).toEqual([]);
+    expect(failed).toBe(0);
+  });
+});
+
+// Run if executed directly via ts-node
+if (typeof require !== 'undefined' && require.main === module) {
   main();
 }

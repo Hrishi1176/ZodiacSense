@@ -16,7 +16,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 export default function Navbar({ locale }: { locale: string }) {
   const { t, i18n } = useTranslation();
   const currentPathname = usePathname();
-  // Live language (may change in-place without navigation); `locale` is the SSR value
   const currentLocale = i18n.language || locale;
   const { theme, toggleTheme } = useTheme();
   const { data: session } = useSession();
@@ -25,7 +24,6 @@ export default function Navbar({ locale }: { locale: string }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
-  // Track scroll for nav background
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 16);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -33,18 +31,8 @@ export default function Navbar({ locale }: { locale: string }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [currentPathname]);
-
-  // Lock body scroll when mobile menu is open
-  useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = isMobileMenuOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
@@ -56,11 +44,8 @@ export default function Navbar({ locale }: { locale: string }) {
     const days = 30;
     const date = new Date();
     date.setTime(date.getTime() + days * 24 * 60 * 60 * 1000);
-    const expires = date.toUTCString();
-    document.cookie = `NEXT_LOCALE=${newLocale};expires=${expires};path=/`;
+    document.cookie = `NEXT_LOCALE=${newLocale};expires=${date.toUTCString()};path=/`;
 
-    // Switch language in place — no router.push, so already generated results
-    // stay on screen and get translated live instead of being lost.
     const prefixDefault = (i18nConfig as { prefixDefault?: boolean }).prefixDefault;
     const basePath = currentPathname.replace(new RegExp(`^/${locale}(?=/|$)`), '') || '/';
     const newPath =
@@ -83,11 +68,13 @@ export default function Navbar({ locale }: { locale: string }) {
     { href: '/marriage-bichar', label: t('marriage_bichar'), icon: '💍' },
   ];
 
+  const closeMobile = () => setIsMobileMenuOpen(false);
+
   return (
     <>
       <nav className={`${styles.navbar} ${isScrolled ? styles.scrolled : ''}`}>
         <div className={styles.navContainer}>
-          <Link href="/" className={styles.logo}>
+          <Link href="/" className={styles.logo} onClick={closeMobile}>
             <div className={styles.logoPlanetContainer}>
               <div className={styles.logoPlanetOrb} />
               <div className={styles.logoPlanetRing} />
@@ -117,7 +104,6 @@ export default function Navbar({ locale }: { locale: string }) {
           </div>
 
           <div className={styles.actions}>
-            {/* Pill Theme Toggle */}
             <button
               suppressHydrationWarning
               onClick={toggleTheme}
@@ -165,7 +151,6 @@ export default function Navbar({ locale }: { locale: string }) {
               </button>
             )}
 
-            {/* Hamburger - mobile only */}
             <button
               className={styles.hamburger}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -177,7 +162,6 @@ export default function Navbar({ locale }: { locale: string }) {
         </div>
       </nav>
 
-      {/* Mobile Menu Overlay */}
       <AnimatePresence>
         {isMobileMenuOpen && (
           <motion.div
@@ -188,11 +172,7 @@ export default function Navbar({ locale }: { locale: string }) {
             transition={{ duration: 0.25, ease: 'easeOut' }}
           >
             <div className={styles.mobileMenuInner}>
-              {/* Language selector — always available on mobile */}
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-              >
+              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                 <div className={styles.mobileLangRow} role="radiogroup" aria-label="Select Language">
                   <span className={styles.mobileLangLabel}>🌐 {t('select_language')}</span>
                   <div className={styles.mobileLangBtns}>
@@ -225,7 +205,7 @@ export default function Navbar({ locale }: { locale: string }) {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.07 }}
                 >
-                  <Link href={link.href} className={styles.mobileNavLink}>
+                  <Link href={link.href} className={styles.mobileNavLink} onClick={closeMobile}>
                     <span className={styles.mobileNavIcon}>{link.icon}</span>
                     <span>{link.label}</span>
                   </Link>
@@ -238,7 +218,7 @@ export default function Navbar({ locale }: { locale: string }) {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: navLinks.length * 0.07 }}
                   >
-                    <Link href="/dashboard" className={styles.mobileNavLink}>
+                    <Link href="/dashboard" className={styles.mobileNavLink} onClick={closeMobile}>
                       <LayoutDashboard size={18} />
                       <span>{t('nav_dashboard')}</span>
                     </Link>
@@ -248,7 +228,7 @@ export default function Navbar({ locale }: { locale: string }) {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: navLinks.length * 0.07 + 0.05 }}
                   >
-                    <Link href="/profile" className={styles.mobileNavLink}>
+                    <Link href="/profile" className={styles.mobileNavLink} onClick={closeMobile}>
                       <UserIcon size={18} />
                       <span>{t('nav_my_profile')}</span>
                     </Link>
@@ -258,7 +238,7 @@ export default function Navbar({ locale }: { locale: string }) {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: (navLinks.length + 1) * 0.07 }}
                     onClick={() => {
-                      setIsMobileMenuOpen(false);
+                      closeMobile();
                       setIsLogoutModalOpen(true);
                     }}
                     className={styles.mobileNavLink}
@@ -276,7 +256,7 @@ export default function Navbar({ locale }: { locale: string }) {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: (navLinks.length + 1) * 0.07 }}
                   onClick={() => {
-                    setIsMobileMenuOpen(false);
+                    closeMobile();
                     setIsAuthOpen(true);
                   }}
                   className={`${styles.signInBtn} ${styles.mobileSignIn}`}
@@ -289,10 +269,8 @@ export default function Navbar({ locale }: { locale: string }) {
         )}
       </AnimatePresence>
 
-      {/* Auth Modal Popup */}
       <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
 
-      {/* Logout Confirmation Modal Popup */}
       <LogoutModal
         isOpen={isLogoutModalOpen}
         onClose={() => setIsLogoutModalOpen(false)}

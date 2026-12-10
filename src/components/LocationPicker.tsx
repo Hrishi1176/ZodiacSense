@@ -2,10 +2,6 @@
 
 /**
  * LocationPicker — Leaflet/OpenStreetMap location picker (no API key).
- *
- * Nominatim debounced autocomplete + interactive map with draggable marker
- * + "use my location" button. Reports { lat, lng, displayName } via onPick.
- * Must be loaded via next/dynamic with ssr: false (react-leaflet needs DOM).
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,7 +21,6 @@ interface LocationPickerProps {
   placeholder?: string;
   locateLabel?: string;
   initial?: { lat: number; lng: number } | null;
-  /** Pre-filled place name shown in the search box (e.g. saved profile preset) */
   initialName?: string;
 }
 
@@ -35,7 +30,7 @@ interface NominatimResult {
   display_name: string;
 }
 
-const DEFAULT_CENTER: [number, number] = [22.5937, 78.9629]; // India center
+const DEFAULT_CENTER: [number, number] = [22.5937, 78.9629];
 
 const pinIcon = L.divIcon({
   className: styles.pin,
@@ -85,49 +80,37 @@ function MapClickHandler({ onPick }: { onPick: (lat: number, lng: number) => voi
 }
 
 export default function LocationPicker({ onPick, placeholder, locateLabel, initial, initialName }: LocationPickerProps) {
-  const [query, setQuery] = useState(initialName ?? '');
+  const [userQuery, setUserQuery] = useState<string | null>(null);
   const [results, setResults] = useState<NominatimResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<[number, number] | null>(
-    initial ? [initial.lat, initial.lng] : null,
-  );
+  const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
   const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Hide stale results while the query is too short (derived, no setState in effect)
+  const query = userQuery !== null ? userQuery : (initialName ?? '');
+  const position: [number, number] | null = userPosition ?? (initial ? [initial.lat, initial.lng] : null);
+  const effectiveFlyTarget: [number, number] | null = flyTarget ?? (initial ? [initial.lat, initial.lng] : null);
   const visibleResults = query.trim().length >= 3 ? results : [];
-
-  // Profile presets arrive asynchronously after mount — apply them once without
-  // overriding anything the user has already typed or picked
-  useEffect(() => {
-    if (initial) {
-      setPosition((prev) => prev ?? [initial.lat, initial.lng]);
-      setFlyTarget((prev) => prev ?? [initial.lat, initial.lng]);
-    }
-    if (initialName) {
-      setQuery((prev) => (prev.trim() ? prev : initialName));
-    }
-  }, [initial, initialName]);
 
   const commitPick = useCallback(
     async (lat: number, lng: number, displayName?: string) => {
-      setPosition([lat, lng]);
+      setUserPosition([lat, lng]);
       setFlyTarget([lat, lng]);
       const name = displayName || (await reverseGeocode(lat, lng));
+      setUserQuery(name);
       onPick({ lat, lng, displayName: name });
     },
     [onPick],
   );
 
-  // Debounced autocomplete while typing
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (query.trim().length < 3) return;
+    if (userQuery === null || userQuery.trim().length < 3) return;
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const found = await searchNominatim(query.trim());
+        const found = await searchNominatim(userQuery.trim());
         setResults(found);
         setOpen(found.length > 0);
       } catch {
@@ -139,11 +122,11 @@ export default function LocationPicker({ onPick, placeholder, locateLabel, initi
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query]);
+  }, [userQuery]);
 
   const handleSearchPick = (r: NominatimResult) => {
     setOpen(false);
-    setQuery(r.display_name);
+    setUserQuery(r.display_name);
     commitPick(parseFloat(r.lat), parseFloat(r.lon), r.display_name);
   };
 
@@ -151,7 +134,7 @@ export default function LocationPicker({ onPick, placeholder, locateLabel, initi
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => commitPick(pos.coords.latitude, pos.coords.longitude),
-      () => { /* user denied or unavailable — ignore */ },
+      () => {},
       { timeout: 10000 },
     );
   };
@@ -165,7 +148,7 @@ export default function LocationPicker({ onPick, placeholder, locateLabel, initi
             className={styles.searchInput}
             placeholder={placeholder || 'Search for a city or place…'}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => setUserQuery(e.target.value)}
             onFocus={() => visibleResults.length > 0 && setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 200)}
           />
@@ -199,7 +182,7 @@ export default function LocationPicker({ onPick, placeholder, locateLabel, initi
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <MapClickHandler onPick={(lat, lng) => commitPick(lat, lng)} />
-          <FlyToTarget target={flyTarget} />
+          <FlyToTarget target={effectiveFlyTarget} />
           {position && (
             <Marker
               position={position}

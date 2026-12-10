@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, AlertCircle, Info, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Sparkles, X } from 'lucide-react';
 import styles from './Toast.module.css';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
@@ -23,8 +23,14 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const removeToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
   const showToast = (message: string, type: ToastType = 'info', title?: string) => {
-    const id = Math.random().toString(36).substring(2, 9);
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${toasts.length}`;
     setToasts((prev) => [...prev, { id, message, type, title }]);
 
     setTimeout(() => {
@@ -32,14 +38,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }, 4500);
   };
 
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
-
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {/* Floating Top Right Toast Container */}
       <div className={styles.toastContainer}>
         <AnimatePresence>
           {toasts.map((toast) => (

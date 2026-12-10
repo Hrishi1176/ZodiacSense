@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogOut, AlertTriangle } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import styles from './LogoutModal.module.css';
 
 interface LogoutModalProps {
@@ -12,13 +12,8 @@ interface LogoutModalProps {
 
 export default function LogoutModal({ isOpen, onClose, onConfirm }: LogoutModalProps) {
   const { t } = useTranslation();
-  // Lock body scroll when open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = isOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
@@ -43,9 +38,7 @@ export default function LogoutModal({ isOpen, onClose, onConfirm }: LogoutModalP
             </div>
 
             <h3 className={styles.title}>{t('logout_title')}</h3>
-            <p className={styles.description}>
-              {t('logout_desc')}
-            </p>
+            <p className={styles.description}>{t('logout_desc')}</p>
 
             <div className={styles.actions}>
               <button className={styles.cancelBtn} onClick={onClose}>

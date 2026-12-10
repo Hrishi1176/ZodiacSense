@@ -26,7 +26,7 @@
 /* Quota Grid */
 .quotaGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 1.5rem;
   margin-bottom: 3rem;
 }
@@ -150,7 +150,7 @@
 
 .latestGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 1.5rem;
 }
 
@@ -255,6 +255,17 @@
     grid-template-columns: 1fr;
     gap: 1.25rem;
   }
+  .latestGrid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .historyHeader {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .expandedCard {
+    padding: 1.5rem 1.15rem;
+  }
   .quotaCard {
     padding: 1.5rem;
   }
@@ -300,8 +311,10 @@
   .historyType {
     font-size: 1rem;
   }
-  .historyCard {
-    padding: 1.1rem 0.85rem;
+  .historyCard,
+  .latestCard,
+  .expandedCard {
+    padding: 1.1rem 0.9rem;
   }
   .actionBtn {
     padding: 0.7rem 1rem;

@@ -245,3 +245,13 @@
     border-radius: 14px;
   }
 }
+
+@media (max-width: 480px) {
+  .rashiLabel {
+    font-size: 0.72rem;
+    padding: 0.25rem 0.35rem 0.45rem;
+  }
+  .resultContainer {
+    padding: 1rem 0.75rem;
+  }
+}

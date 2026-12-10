@@ -1,0 +1,90 @@
+name: PR Quality Gate (development -> main)
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - development
+
+concurrency:
+  group: pr-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    name: Enforce Source Branch Policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify PR originates from development or hotfix/*
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ "$HEAD_REF" != "development" && "$HEAD_REF" != hotfix/* ]]; then
+            echo "Error: Pull requests to main must originate from 'development' or 'hotfix/*', got '$HEAD_REF'."
+            exit 1
+          fi
+
+  lint-and-typecheck:
+    name: Lint, Typecheck & Config Contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:contracts
+
+  unit-and-api-tests:
+    name: Vedic Engine & API Integration Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run test:api
+      - run: npx vitest run src/lib/vedic/__tests__/regression.test.ts
+
+  build-and-e2e:
+    name: Production Next.js Build & Playwright E2E
+    runs-on: ubuntu-latest
+    needs: unit-and-api-tests
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/zodiacsense_test
+      NEXTAUTH_SECRET: ci_test_only_secret_at_least_32_chars_long
+      PLAYWRIGHT_PORT: '3105'
+      NEXTAUTH_URL: http://localhost:3105
+      GROK_API_KEY: gsk_ci_mock_key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('src/**/*', 'next.config.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

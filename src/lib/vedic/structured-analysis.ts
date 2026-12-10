@@ -1,16 +1,11 @@
 /**
  * Structured Astrology Analysis Builder
- *
- * Combines ALL deterministic Vedic engines into a single structured JSON-ready output.
- * This is the central orchestrator that the AI pipeline consumes:
- *
- *   Birth Data → Swiss Ephemeris → Rule Engines → Structured Analysis → AI Explanation Only
- *
- * The AI should NEVER invent yogas, doshas, or positions — it only explains this data.
+ * Combines all deterministic Vedic engines into a single structured output
+ * consumed by AI explanation prompts, verification, and plain-language cards.
  */
 
 import type { BirthChartData } from '@/lib/ephemeris';
-import { analyzeChart, type ChartAnalysis, type YogaResult } from './chart-analysis';
+import { analyzeChart } from './chart-analysis';
 import {
   computeAllDivisionalCharts,
   getVargottamaPlanets,
@@ -18,23 +13,19 @@ import {
   navamsaMarriageStrength,
   dashamsaCareerStrength,
   formatDivisionalChart,
-  type DivisionalChart,
 } from './divisional-charts';
 import {
   computeAllPlanetStrengths,
   formatPlanetStrengths,
-  type PlanetStrength,
 } from './planet-strength';
 import {
   detectAllDoshas,
   getActiveDoshas,
   formatDoshas,
-  type DoshaResult,
 } from './doshas';
 import { HOUSE_THEMES } from './constants';
 
 export interface StructuredAstrologyAnalysis {
-  // Core chart
   ascendant: string;
   moonSign: string;
   sunSign: string;
@@ -44,19 +35,22 @@ export interface StructuredAstrologyAnalysis {
   currentAntardasha?: string;
   currentPratyantardasha?: string;
   dashaEndsAt: string;
+  timeAssumed?: boolean;
+  ascendantIsSandhi?: boolean;
 
-  // Planetary positions with strength
   planets: Array<{
     planet: string;
     sign: string;
     house: number;
+    bhavaHouse?: number;
     dignity: string;
     isRetrograde: boolean;
+    isCombust: boolean;
+    isRashiSandhi?: boolean;
     degree: string;
-    compositeStrength: number; // 0-100
+    compositeStrength: number;
   }>;
 
-  // Yogas detected
   yogas: Array<{
     name: string;
     description: string;
@@ -64,7 +58,6 @@ export interface StructuredAstrologyAnalysis {
     confidence: number;
   }>;
 
-  // Doshas detected
   doshas: Array<{
     name: string;
     severity: string;
@@ -73,7 +66,6 @@ export interface StructuredAstrologyAnalysis {
     remedy: string;
   }>;
 
-  // Manglik
   manglik: {
     isManglik: boolean;
     severity: string;
@@ -82,7 +74,6 @@ export interface StructuredAstrologyAnalysis {
     cancellation: string;
   };
 
-  // Divisional chart highlights
   navamsa: {
     ascendant: string;
     vargottamaPlanets: string[];
@@ -94,17 +85,11 @@ export interface StructuredAstrologyAnalysis {
     careerStrength: { sunDignity: string; tenthLordDignity: string; saturnDignity: string; score: number };
   };
 
-  // Life area ratings (1-5) with confidence (0-100)
   ratings: Record<string, number>;
   confidenceScores: Record<string, number>;
-
-  // House lords
   houseLords: Record<number, string>;
-
-  // Remedies
   remedies: string[];
 
-  // Formatted sections for prompt injection
   formatted: {
     planetStrengthTable: string;
     yogaSection: string;
@@ -115,24 +100,28 @@ export interface StructuredAstrologyAnalysis {
   };
 }
 
-export function buildStructuredAnalysis(chart: BirthChartData): StructuredAstrologyAnalysis {
-  // Run all deterministic engines
-  const analysis = analyzeChart(chart);
+export function buildStructuredAnalysis(
+  chart: BirthChartData,
+  options?: { timeAssumed?: boolean },
+): StructuredAstrologyAnalysis {
   const divisional = computeAllDivisionalCharts(chart);
+  const navamsaMarriage = navamsaMarriageStrength(divisional.D9);
+  const dashamsaCareer = dashamsaCareerStrength(divisional.D10);
+
+  const analysis = analyzeChart(chart, {
+    timeAssumed: options?.timeAssumed,
+    navamsaScore: navamsaMarriage.score,
+    dashamsaScore: dashamsaCareer.score,
+  });
+
   const strengths = computeAllPlanetStrengths(chart);
   const allDoshas = detectAllDoshas(chart);
   const activeDoshas = getActiveDoshas(allDoshas);
 
-  // Divisional insights
   const vargottama = getVargottamaPlanets(chart);
   const pushkara = getPushkaraPlanets(chart);
-  const navamsaMarriage = navamsaMarriageStrength(divisional.D9, chart);
-  const dashamsaCareer = dashamsaCareerStrength(divisional.D10);
-
-  // Planet strength table
   const planetStrengthTable = formatPlanetStrengths(strengths);
 
-  // Yoga section
   const yogaSection =
     analysis.yogas.length > 0
       ? analysis.yogas
@@ -140,16 +129,12 @@ export function buildStructuredAnalysis(chart: BirthChartData): StructuredAstrol
           .join('\n')
       : '* No major classical yogas detected in this chart configuration.';
 
-  // Dosha section
   const doshaSection = formatDoshas(allDoshas);
-
-  // Divisional chart sections
   const divisionalSections = [
     formatDivisionalChart(divisional.D9),
     formatDivisionalChart(divisional.D10),
   ].join('\n\n');
 
-  // House table
   const houseTable = chart.houses
     .map((h, i) => {
       const lord = analysis.houseLords[i + 1];
@@ -158,20 +143,21 @@ export function buildStructuredAnalysis(chart: BirthChartData): StructuredAstrol
     })
     .join('\n');
 
-  // Confidence table
   const confidenceTable = Object.entries(analysis.confidenceScores)
     .map(([area, score]) => `| ${area.charAt(0).toUpperCase() + area.slice(1)} | ${score}% |`)
     .join('\n');
 
-  // Build planets array with composite strength
   const planetsWithStrength = analysis.planets.map((p) => {
     const str = strengths.find((s) => s.planet === p.planet);
     return {
       planet: p.planet,
       sign: p.sign,
       house: p.house,
+      bhavaHouse: p.bhavaHouse,
       dignity: p.dignity,
       isRetrograde: p.isRetrograde,
+      isCombust: p.isCombust,
+      isRashiSandhi: p.isRashiSandhi,
       degree: p.degree,
       compositeStrength: str?.compositeScore ?? 50,
     };
@@ -187,6 +173,8 @@ export function buildStructuredAnalysis(chart: BirthChartData): StructuredAstrol
     currentAntardasha: chart.currentAntardasha,
     currentPratyantardasha: chart.currentPratyantardasha,
     dashaEndsAt: chart.dashaEndsAt,
+    timeAssumed: options?.timeAssumed,
+    ascendantIsSandhi: chart.ascendant.isRashiSandhi,
     planets: planetsWithStrength,
     yogas: analysis.yogas,
     doshas: activeDoshas,
@@ -220,6 +208,8 @@ export function buildAnalysisJSON(analysis: StructuredAstrologyAnalysis): string
   return JSON.stringify(
     {
       Ascendant: analysis.ascendant,
+      AscendantBoundaryWarning: analysis.ascendantIsSandhi ? 'Near sign boundary (<1° or >29°)' : 'Clear',
+      BirthTimeCertainty: analysis.timeAssumed ? 'Approximate / Unknown (noon fallback)' : 'Exact time provided',
       MoonSign: analysis.moonSign,
       SunSign: analysis.sunSign,
       Nakshatra: `${analysis.nakshatra.name} (Pada ${analysis.nakshatra.pada}, Lord: ${analysis.nakshatra.lord})`,
@@ -242,7 +232,7 @@ export function buildAnalysisJSON(analysis: StructuredAstrologyAnalysis): string
         planet: p.planet,
         sign: p.sign,
         house: p.house,
-        dignity: p.dignity + (p.isRetrograde ? ' (R)' : ''),
+        dignity: p.dignity + (p.isRetrograde ? ' (R)' : '') + (p.isCombust ? ' [Combust]' : ''),
         strength: `${p.compositeStrength}/100`,
       })),
       NavamsaD9: {
@@ -260,6 +250,6 @@ export function buildAnalysisJSON(analysis: StructuredAstrologyAnalysis): string
       Remedies: analysis.remedies,
     },
     null,
-    2
+    2,
   );
 }

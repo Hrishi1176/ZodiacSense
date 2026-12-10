@@ -1,25 +1,25 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { authOptions, type SessionUserWithId } from '@/lib/auth';
 import { connectToDatabase } from '@/lib/db';
 import User from '@/models/User';
 
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
-    if (!session || !(session.user as any)?.id) {
+    const sessionUser = session?.user as SessionUserWithId | undefined;
+    if (!sessionUser?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     await connectToDatabase();
-    const user = await User.findById((session.user as any).id).lean();
-    
+    const user = await User.findById(sessionUser.id).lean();
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
     return NextResponse.json({ birthDetails: user.birthDetails || null });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[profile] Error:', error);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
@@ -28,31 +28,60 @@ export async function GET() {
 export async function PUT(req: Request) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session || !(session.user as any)?.id) {
+    const sessionUser = session?.user as SessionUserWithId | undefined;
+    if (!sessionUser?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { name, date, time, location, lat, lng } = await req.json();
+    const body = (await req.json().catch(() => ({}))) as {
+      name?: unknown;
+      date?: unknown;
+      time?: unknown;
+      timeUnknown?: unknown;
+      location?: unknown;
+      lat?: unknown;
+      lng?: unknown;
+    };
 
-    // Persist map-picked coordinates alongside the place name when provided
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const date = typeof body.date === 'string' ? body.date.trim() : '';
+    const timeUnknown = Boolean(body.timeUnknown);
+    const time = timeUnknown ? '12:00' : (typeof body.time === 'string' ? body.time.trim() : '');
+    const location = typeof body.location === 'string' ? body.location.trim() : '';
+
+    if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date) || (!timeUnknown && !/^\d{1,2}:\d{2}$/.test(time)) || !location) {
+      return NextResponse.json({ error: 'Valid name, date, time, and location are required.' }, { status: 400 });
+    }
+
     const birthDetails: {
       name: string;
       date: string;
       time: string;
+      timeUnknown: boolean;
       location: string;
       lat?: number;
       lng?: number;
-    } = { name, date, time, location };
-    if (typeof lat === 'number' && typeof lng === 'number') {
-      birthDetails.lat = lat;
-      birthDetails.lng = lng;
+    } = { name, date, time, timeUnknown, location };
+
+    if (
+      typeof body.lat === 'number' &&
+      typeof body.lng === 'number' &&
+      Number.isFinite(body.lat) &&
+      Number.isFinite(body.lng) &&
+      body.lat >= -90 &&
+      body.lat <= 90 &&
+      body.lng >= -180 &&
+      body.lng <= 180
+    ) {
+      birthDetails.lat = body.lat;
+      birthDetails.lng = body.lng;
     }
 
     await connectToDatabase();
     const user = await User.findByIdAndUpdate(
-      (session.user as any).id,
+      sessionUser.id,
       { $set: { birthDetails } },
-      { new: true }
+      { new: true },
     );
 
     if (!user) {
@@ -60,7 +89,7 @@ export async function PUT(req: Request) {
     }
 
     return NextResponse.json({ success: true, birthDetails: user.birthDetails });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[profile] Error:', error);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }

@@ -1,21 +1,19 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { authOptions, type SessionUserWithId } from '@/lib/auth';
 import { getUserQuotaStatus } from '@/lib/quota';
 
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
-
-    if (!session || !(session.user as any)?.id) {
+    const sessionUser = session?.user as SessionUserWithId | undefined;
+    if (!sessionUser?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = (session.user as any).id;
-    const quotaStatus = await getUserQuotaStatus(userId);
-
+    const quotaStatus = await getUserQuotaStatus(sessionUser.id);
     return NextResponse.json(quotaStatus);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Quota fetch error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

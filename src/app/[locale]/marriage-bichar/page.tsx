@@ -9,14 +9,18 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import AuthModal from '@/components/AuthModal';
 import Loader from '@/components/Loader';
+import PlainSummaryCard from '@/components/PlainSummaryCard';
+import PdfExportButton from '@/components/PdfExportButton';
 import useLiveTranslation from '@/hooks/useLiveTranslation';
 import { useToast } from '@/context/ToastContext';
 import type { LocationPick } from '@/components/LocationPicker';
+import type { PlainSummaryCardData } from '@/lib/plainSummary';
 import styles from './page.module.css';
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker'), { ssr: false });
 
-type PartnerForm = { name: string; date: string; time: string; location: string };
+type PartnerRole = 'groom' | 'bride' | 'neutral';
+type PartnerForm = { name: string; date: string; time: string; location: string; role: PartnerRole };
 
 interface PartnerMeta {
   name?: string;
@@ -39,12 +43,13 @@ interface MuhurtaMeta {
 interface MarriageMetadata {
   partner1?: PartnerMeta;
   partner2?: PartnerMeta;
-  ashtakoot?: { totalScore: number; maxScore: number; verdict: string };
+  ashtakoot?: { totalScore: number; maxScore: number; verdict: string; cancellations?: string[] };
   manglik?: {
     partner1?: { isManglik: boolean; marsHouseFromLagna: number; severity: string };
     partner2?: { isManglik: boolean; marsHouseFromLagna: number; severity: string };
   };
   muhurtaDates?: MuhurtaMeta[];
+  plainSummary?: PlainSummaryCardData;
 }
 
 export default function MarriageBichar() {
@@ -52,8 +57,8 @@ export default function MarriageBichar() {
   const { data: session } = useSession();
   const { showToast } = useToast();
 
-  const [partner1, setPartner1] = useState<PartnerForm>({ name: '', date: '', time: '', location: '' });
-  const [partner2, setPartner2] = useState<PartnerForm>({ name: '', date: '', time: '', location: '' });
+  const [partner1, setPartner1] = useState<PartnerForm>({ name: '', date: '', time: '', location: '', role: 'groom' });
+  const [partner2, setPartner2] = useState<PartnerForm>({ name: '', date: '', time: '', location: '', role: 'bride' });
   const [pick1, setPick1] = useState<{ lat: number; lng: number } | null>(null);
   const [pick2, setPick2] = useState<{ lat: number; lng: number } | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -62,8 +67,46 @@ export default function MarriageBichar() {
   const [remainingQuota, setRemainingQuota] = useState<number | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Live-translate the generated report when the UI language changes
-  const isTranslating = useLiveTranslation(result, setResult);
+  const isTranslating = useLiveTranslation(result, setResult, () => {
+    const ps = metadata?.plainSummary;
+    if (!ps) return null;
+    const texts: string[] = [];
+    const take = (s?: string) => {
+      if (s && s.trim()) {
+        texts.push(s);
+        return texts.length - 1;
+      }
+      return -1;
+    };
+    const h = take(ps.headline);
+    const sub = take(ps.subline);
+    const rem = take(ps.freeRemedy);
+    const sp = take(ps.spokenScript);
+    const dos = ps.doList.map((d) => take(d));
+    const avoids = ps.avoidList.map((a) => take(a));
+    if (texts.length === 0) return null;
+    return {
+      texts,
+      apply: (translations) => {
+        setMetadata((prev) =>
+          prev?.plainSummary
+            ? {
+                ...prev,
+                plainSummary: {
+                  ...prev.plainSummary,
+                  headline: h >= 0 ? translations[h] : prev.plainSummary.headline,
+                  subline: sub >= 0 ? translations[sub] : prev.plainSummary.subline,
+                  freeRemedy: rem >= 0 ? translations[rem] : prev.plainSummary.freeRemedy,
+                  spokenScript: sp >= 0 ? translations[sp] : prev.plainSummary.spokenScript,
+                  doList: prev.plainSummary.doList.map((v, i) => (dos[i] >= 0 ? translations[dos[i]] : v)),
+                  avoidList: prev.plainSummary.avoidList.map((v, i) => (avoids[i] >= 0 ? translations[avoids[i]] : v)),
+                },
+              }
+            : prev,
+        );
+      },
+    };
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,7 +131,7 @@ export default function MarriageBichar() {
         body: JSON.stringify({
           partner1: { ...partner1, lat: pick1?.lat, lng: pick1?.lng },
           partner2: { ...partner2, lat: pick2?.lat, lng: pick2?.lng },
-          language: selectedLang
+          language: selectedLang,
         }),
       });
       const data = await res.json();
@@ -113,20 +156,11 @@ export default function MarriageBichar() {
 
   return (
     <div className={styles.container}>
-      <motion.h1
-        className={styles.title}
-        initial={{ opacity: 0, y: -16 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
+      <motion.h1 className={styles.title} initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }}>
         {t('marriage_bichar')}
       </motion.h1>
 
-      <motion.p
-        className={styles.subtitle}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.1 }}
-      >
+      <motion.p className={styles.subtitle} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
         {t('mb_subtitle')}
       </motion.p>
 
@@ -136,17 +170,23 @@ export default function MarriageBichar() {
         </div>
       )}
 
-      <motion.div
-        className={styles.formCard}
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15 }}
-      >
+      <motion.div className={styles.formCard} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
         <form onSubmit={handleSubmit}>
           <div className={styles.partnerRow}>
-            {/* Partner 1 */}
             <div className={styles.partnerCard}>
               <h3>{t('mb_partner1')}</h3>
+              <div className={styles.formGroup}>
+                <label htmlFor="p1-role">{t('mb_role_label', 'Role')}</label>
+                <select
+                  id="p1-role"
+                  value={partner1.role}
+                  onChange={(e) => setPartner1({ ...partner1, role: e.target.value as PartnerRole })}
+                >
+                  <option value="groom">{t('mb_role_groom', 'Groom / Boy')}</option>
+                  <option value="bride">{t('mb_role_bride', 'Bride / Girl')}</option>
+                  <option value="neutral">{t('mb_role_neutral', 'Partner (Neutral)')}</option>
+                </select>
+              </div>
               <div className={styles.formGroup}>
                 <label htmlFor="p1-name">{t('mb_full_name')}</label>
                 <input
@@ -190,9 +230,20 @@ export default function MarriageBichar() {
               </div>
             </div>
 
-            {/* Partner 2 */}
             <div className={styles.partnerCard}>
               <h3>{t('mb_partner2')}</h3>
+              <div className={styles.formGroup}>
+                <label htmlFor="p2-role">{t('mb_role_label', 'Role')}</label>
+                <select
+                  id="p2-role"
+                  value={partner2.role}
+                  onChange={(e) => setPartner2({ ...partner2, role: e.target.value as PartnerRole })}
+                >
+                  <option value="bride">{t('mb_role_bride', 'Bride / Girl')}</option>
+                  <option value="groom">{t('mb_role_groom', 'Groom / Boy')}</option>
+                  <option value="neutral">{t('mb_role_neutral', 'Partner (Neutral)')}</option>
+                </select>
+              </div>
               <div className={styles.formGroup}>
                 <label htmlFor="p2-name">{t('mb_full_name')}</label>
                 <input
@@ -237,11 +288,7 @@ export default function MarriageBichar() {
             </div>
           </div>
 
-          <button
-            type="submit"
-            className={styles.button}
-            disabled={loading}
-          >
+          <button type="submit" className={styles.button} disabled={loading}>
             {!session
               ? t('mb_btn_signin')
               : loading
@@ -252,9 +299,7 @@ export default function MarriageBichar() {
       </motion.div>
 
       <AnimatePresence mode="wait">
-        {loading && (
-          <Loader key="loader" text={t('mb_loader')} />
-        )}
+        {loading && <Loader key="loader" text={t('mb_loader')} />}
         {!loading && result && (
           <motion.div
             key="result"
@@ -264,14 +309,18 @@ export default function MarriageBichar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4 }}
           >
-            {/* Partner summary chips */}
             {isTranslating && (
               <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: '#fbbf24', fontWeight: 600 }}>
                 ⏳ {t('translating_report')}
               </div>
             )}
+
+            {metadata?.plainSummary && (
+              <PlainSummaryCard summary={metadata.plainSummary} language={i18n.language} />
+            )}
+
             {metadata && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div className={styles.metaTwoColGrid}>
                 {(['partner1', 'partner2'] as const).map((pKey) => {
                   const p = metadata[pKey];
                   if (!p) return null;
@@ -288,21 +337,15 @@ export default function MarriageBichar() {
                         lineHeight: 1.6,
                       }}
                     >
-                      <div style={{ fontWeight: 700, color: 'var(--text-color)', marginBottom: '0.4rem' }}>
-                        {p.name}
-                      </div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-color)', marginBottom: '0.4rem' }}>{p.name}</div>
                       <div>☀ {t('mb_sun')}: {p.sunSign}</div>
                       <div>🌙 {t('mb_moon')}: {p.moonSign}</div>
                       <div>⭐ {t('mb_nakshatra')}: {p.nakshatra}</div>
                       {p.timeAssumed && (
-                        <div style={{ color: '#f59e0b', marginTop: '0.3rem', fontSize: '0.75rem' }}>
-                          {t('mb_time_assumed')}
-                        </div>
+                        <div style={{ color: '#f59e0b', marginTop: '0.3rem', fontSize: '0.75rem' }}>{t('mb_time_assumed')}</div>
                       )}
                       {p.locationAssumed && (
-                        <div style={{ color: '#f59e0b', marginTop: '0.3rem', fontSize: '0.75rem' }}>
-                          {t('mb_location_assumed')}
-                        </div>
+                        <div style={{ color: '#f59e0b', marginTop: '0.3rem', fontSize: '0.75rem' }}>{t('mb_location_assumed')}</div>
                       )}
                     </div>
                   );
@@ -310,9 +353,8 @@ export default function MarriageBichar() {
               </div>
             )}
 
-            {/* Deterministic Manglik + Gun Milan badges (engine output, not AI) */}
             {metadata?.manglik && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div className={styles.metaTwoColGrid}>
                 {(['partner1', 'partner2'] as const).map((pKey) => {
                   const m = metadata.manglik?.[pKey];
                   const name = metadata[pKey]?.name;
@@ -323,8 +365,9 @@ export default function MarriageBichar() {
                       style={{
                         padding: '1rem',
                         display: 'flex',
+                        flexWrap: 'wrap',
                         alignItems: 'center',
-                        gap: '0.75rem',
+                        gap: '0.6rem 0.75rem',
                         background: m.isManglik ? 'rgba(239,68,68,0.10)' : 'rgba(34,197,94,0.10)',
                         border: `1px solid ${m.isManglik ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}`,
                         borderRadius: '12px',
@@ -352,6 +395,7 @@ export default function MarriageBichar() {
                 })}
               </div>
             )}
+
             {metadata?.ashtakoot && (
               <div
                 style={{
@@ -363,19 +407,32 @@ export default function MarriageBichar() {
                   fontSize: '0.95rem',
                   fontWeight: 700,
                   color: 'var(--text-color)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
                 }}
               >
-                💞 {t('mb_gun_total', { total: metadata.ashtakoot.totalScore })} — {metadata.ashtakoot.verdict}
+                <span>
+                  💞 {t('mb_gun_total', { total: metadata.ashtakoot.totalScore })} (
+                  {Math.round((metadata.ashtakoot.totalScore / 36) * 100)}%) — {metadata.ashtakoot.verdict}
+                </span>
+                <PdfExportButton
+                  title={`Marriage Compatibility — ${partner1.name} & ${partner2.name}`}
+                  subtitle={`Ashtakoot Score: ${metadata.ashtakoot.totalScore}/36 (${metadata.ashtakoot.verdict})`}
+                  filename={`ZodiacSense-Marriage-${partner1.name}-${partner2.name}`}
+                  content={result}
+                />
               </div>
             )}
 
-            {/* Auspicious marriage dates (deterministic muhurta engine) */}
             <div style={{ marginBottom: '1.5rem' }}>
               <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-color-strong)', marginBottom: '0.75rem' }}>
                 📅 {t('mb_muhurta_title')}
               </h3>
               {Array.isArray(metadata?.muhurtaDates) && metadata.muhurtaDates.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.9rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '0.9rem' }}>
                   {metadata.muhurtaDates.map((m) => {
                     const fmt = new Intl.DateTimeFormat(
                       i18n.language === 'en' ? 'en-US' : i18n.language,

@@ -48,7 +48,7 @@ export default function Register() {
           router.push('/auth/login');
         }
       }
-    } catch (err: any) {
+    } catch {
       setError(t('login_err_unexpected'));
     } finally {
       setLoading(false);

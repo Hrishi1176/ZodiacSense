@@ -4,7 +4,11 @@
     "birth_chart": 10,
     "marriage_bichar": 1,
     "chatbot": 3,
-    "horoscope_daily": 1
+    "horoscope_daily": 1,
+    "horoscope_weekly": 1,
+    "horoscope_monthly": 1,
+    "horoscope_yearly": 1,
+    "horoscope_custom": 1
   },
   "features": {
     "autoHandDetect": true,

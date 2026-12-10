@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/context/ToastContext';
-import { Sparkles, MessageCircle, Send, HelpCircle } from 'lucide-react';
+import { Sparkles, Send, HelpCircle } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
@@ -13,12 +13,26 @@ type ChatMessage = {
   content: string;
 };
 
-const SUGGESTED_QUERIES = [
-  'When is a favorable period for my career rise?',
-  'What does my chart say about marriage & relationship harmony?',
-  'How is my current Mahadasha influencing me right now?',
-  'What authentic gemstone or Vedic remedy will remove my current obstacles?',
-];
+const SUGGESTED_BY_LANG: Record<string, string[]> = {
+  en: [
+    'When will my job or income get better?',
+    'How will my marriage and family life be?',
+    'What is happening in my current life period?',
+    'What free daily habit can help remove my worries?',
+  ],
+  hi: [
+    'मेरी नौकरी और कमाई कब बेहतर होगी?',
+    'मेरा विवाह और पारिवारिक जीवन कैसा रहेगा?',
+    'मेरी अभी चल रही दशा का क्या असर है?',
+    'बिना पैसे खर्च किए कौन-सा आसान उपाय करूँ?',
+  ],
+  bn: [
+    'আমার চাকরি ও আয় কবে আরও ভালো হবে?',
+    'আমার বিয়ে ও পারিবারিক জীবন কেমন কাটবে?',
+    'বর্তমান দশা বা সময়টি আমার জন্য কেমন?',
+    'টাকা খরচ না করে কী সহজ দৈনন্দিন প্রতিকার করব?',
+  ],
+};
 
 export default function ChatbotComponent({
   readingId,
@@ -30,21 +44,21 @@ export default function ChatbotComponent({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [remainingQuota, setRemainingQuota] = useState<number>(5);
-  const [limitQuota, setLimitQuota] = useState<number>(5);
+  const [remainingQuota, setRemainingQuota] = useState<number>(3);
+  const [limitQuota, setLimitQuota] = useState<number>(3);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const { showToast } = useToast();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const trimmedInput = input.trim();
+  const suggestedQueries = SUGGESTED_BY_LANG[i18n.language] || SUGGESTED_BY_LANG.en;
 
-  // Load initial daily quota on mount
   useEffect(() => {
     fetch('/api/user/quota')
       .then((res) => res.json())
       .then((data) => {
         if (data?.remaining?.chatbot !== undefined) {
           setRemainingQuota(data.remaining.chatbot);
-          setLimitQuota(data.limits?.chatbot || 5);
+          setLimitQuota(data.limits?.chatbot || 3);
         }
       })
       .catch(() => {});
@@ -115,10 +129,9 @@ export default function ChatbotComponent({
         boxShadow: '0 12px 36px -4px rgba(0, 0, 0, 0.5)',
       }}
     >
-      {/* Header */}
       <div
         style={{
-          padding: '1.2rem 1.5rem',
+          padding: 'clamp(0.85rem, 3vw, 1.2rem) clamp(0.9rem, 3vw, 1.5rem)',
           background: 'linear-gradient(90deg, rgba(139, 92, 246, 0.18) 0%, rgba(59, 130, 246, 0.12) 100%)',
           borderBottom: '1px solid rgba(139, 92, 246, 0.25)',
           display: 'flex',
@@ -145,10 +158,10 @@ export default function ChatbotComponent({
           </div>
           <div>
             <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#f8fafc', fontWeight: 600 }}>
-              {t('chat_title', { defaultValue: 'Astrologer Consultation & Problem Solving' })}
+              {t('chat_title', { defaultValue: 'Ask Simple Questions About Your Chart' })}
             </h3>
             <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-              Grounded strictly in your verified planetary chart & classical Vedic sutras
+              {t('chat_subtitle', { defaultValue: 'Clear answers grounded in your verified chart & free daily remedies' })}
             </span>
           </div>
         </div>
@@ -164,19 +177,18 @@ export default function ChatbotComponent({
             fontWeight: 500,
           }}
         >
-          {remainingQuota} of {limitQuota} daily queries remaining
+          {remainingQuota} / {limitQuota} {t('chat_remaining_label', { defaultValue: 'daily questions left' })}
         </div>
       </div>
 
-      {/* Suggested Quick Queries (if no messages yet) */}
       {messages.length === 0 && (
-        <div style={{ padding: '1.25rem 1.5rem 0.5rem', borderBottom: '1px dashed rgba(255, 255, 255, 0.08)' }}>
+        <div style={{ padding: 'clamp(0.85rem, 3vw, 1.25rem) clamp(0.9rem, 3vw, 1.5rem) 0.5rem', borderBottom: '1px dashed rgba(255, 255, 255, 0.08)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1', fontSize: '0.85rem', marginBottom: '0.75rem', fontWeight: 500 }}>
             <HelpCircle size={15} color="#a78bfa" />
-            <span>Suggested Questions for Astrologer:</span>
+            <span>{t('chat_suggested_title', { defaultValue: 'Tap a quick question:' })}</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {SUGGESTED_QUERIES.map((sq, idx) => (
+            {suggestedQueries.map((sq, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -193,16 +205,6 @@ export default function ChatbotComponent({
                   transition: 'all 0.2s ease',
                   textAlign: 'left',
                 }}
-                onMouseEnter={(e) => {
-                  if (!loading && remainingQuota > 0) {
-                    e.currentTarget.style.background = 'rgba(139, 92, 246, 0.2)';
-                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.5)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
-                  e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.25)';
-                }}
               >
                 💬 {sq}
               </button>
@@ -211,15 +213,15 @@ export default function ChatbotComponent({
         </div>
       )}
 
-      {/* Messages Stream */}
       <div
         style={{
-          padding: '1.5rem',
+          padding: 'clamp(0.85rem, 3vw, 1.5rem)',
           maxHeight: '460px',
           overflowY: 'auto',
+          overflowX: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          gap: '1.2rem',
+          gap: '1rem',
         }}
       >
         {messages.map((msg) => (
@@ -227,7 +229,8 @@ export default function ChatbotComponent({
             key={msg.id}
             style={{
               alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: msg.role === 'user' ? '80%' : '92%',
+              maxWidth: msg.role === 'user' ? 'min(85%, 560px)' : 'min(95%, 720px)',
+              wordBreak: 'break-word',
             }}
           >
             <div
@@ -277,21 +280,21 @@ export default function ChatbotComponent({
             }}
           >
             <Sparkles size={16} className="animate-spin" />
-            <span>Consulting your planetary chart & classical Vedic sutras...</span>
+            <span>{t('chat_loading', { defaultValue: 'Checking your chart...' })}</span>
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Form */}
       <form
         onSubmit={handleSend}
         style={{
           display: 'flex',
           borderTop: '1px solid rgba(255, 255, 255, 0.1)',
           background: 'rgba(15, 23, 42, 0.95)',
-          padding: '0.5rem',
+          padding: '0.45rem',
           alignItems: 'center',
+          gap: '0.4rem',
         }}
       >
         <input
@@ -300,12 +303,13 @@ export default function ChatbotComponent({
           onChange={(e) => setInput(e.target.value)}
           placeholder={
             remainingQuota > 0
-              ? 'Ask anything about your life, career, marriage, or remedies...'
-              : 'Daily limit reached (5 queries max). Resets tomorrow.'
+              ? t('chat_placeholder', { defaultValue: 'Ask anything about work, marriage, health, or simple remedies...' })
+              : t('chat_limit_placeholder', { defaultValue: `Daily limit reached (${limitQuota} queries max). Resets tomorrow.` })
           }
           style={{
             flex: 1,
-            padding: '0.85rem 1.25rem',
+            minWidth: 0,
+            padding: '0.75rem 0.9rem',
             background: 'transparent',
             border: 'none',
             color: '#fff',
@@ -318,7 +322,9 @@ export default function ChatbotComponent({
           type="submit"
           disabled={loading || !trimmedInput || remainingQuota <= 0}
           style={{
-            padding: '0.85rem 1.4rem',
+            flexShrink: 0,
+            minHeight: '44px',
+            padding: '0.7rem 1.15rem',
             background:
               loading || !trimmedInput || remainingQuota <= 0
                 ? 'rgba(255, 255, 255, 0.1)'
@@ -335,7 +341,7 @@ export default function ChatbotComponent({
             transition: 'all 0.2s ease',
           }}
         >
-          <span>Ask</span>
+          <span>{t('chat_ask', { defaultValue: 'Ask' })}</span>
           <Send size={15} />
         </button>
       </form>

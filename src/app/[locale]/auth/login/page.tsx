@@ -34,7 +34,7 @@ export default function Login() {
         router.push('/dashboard');
         router.refresh();
       }
-    } catch (err: any) {
+    } catch {
       setError(t('login_err_unexpected'));
     } finally {
       setLoading(false);
