@@ -114,7 +114,7 @@ export default function PalmReading() {
       </motion.p>
 
       {!hasMediaDevices && (
-        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: '12px', color: '#fbbf24', fontSize: '0.85rem', maxWidth: '500px', textAlign: 'center' }}>
+        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: '12px', color: 'var(--accent-amber)', fontSize: '0.85rem', maxWidth: '500px', textAlign: 'center' }}>
           {t('palm_https_warning')}
         </div>
       )}
@@ -197,7 +197,7 @@ export default function PalmReading() {
             style={{ marginTop: '2rem' }}
           >
             {isTranslating && (
-              <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: '#fbbf24', fontWeight: 600 }}>
+              <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: 'var(--accent-amber)', fontWeight: 600 }}>
                 ⏳ {t('translating_report')}
               </div>
             )}

@@ -218,9 +218,9 @@ export default function HoroscopePrediction() {
                 fontWeight: 600,
                 fontSize: '0.86rem',
                 cursor: 'pointer',
-                background: timeframe === tab.id ? 'linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%)' : 'rgba(255,255,255,0.06)',
-                border: timeframe === tab.id ? '1px solid #a78bfa' : '1px solid rgba(255,255,255,0.14)',
-                color: '#f8fafc',
+                background: timeframe === tab.id ? 'linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%)' : 'var(--glass-bg)',
+                border: timeframe === tab.id ? '1px solid #a78bfa' : '1px solid var(--glass-border)',
+                color: timeframe === tab.id ? '#ffffff' : 'var(--text-color)',
               }}
             >
               {tab.label}
@@ -257,12 +257,7 @@ export default function HoroscopePrediction() {
               <motion.div
                 key={rashi.id}
                 ref={isFromChart ? selectedCardRef : null}
-                className={`${styles.rashiCard} ${isSelected ? styles.selected : ''} ${isFromChart ? styles.fromChart : ''}`}
-                style={{
-                  backgroundImage: `url(/zodiacs/${signSlug}.png)`,
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center top',
-                }}
+                className={styles.rashiItem}
                 initial={{ opacity: 0, scale: isFromChart ? 0.7 : 0.9, y: isFromChart ? 20 : 8 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={
@@ -274,19 +269,28 @@ export default function HoroscopePrediction() {
                 whileTap={{ scale: 0.93 }}
                 onClick={() => setSelectedRashi(rashi.id)}
               >
-                {isFromChart && (
-                  <motion.span
-                    className={styles.chartBadge}
-                    initial={{ y: -16, opacity: 0, scale: 0.5 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.35 }}
-                  >
-                    🌙
-                  </motion.span>
-                )}
+                <div
+                  className={`${styles.rashiCard} ${isSelected ? styles.selected : ''} ${isFromChart ? styles.fromChart : ''}`}
+                  style={{
+                    backgroundImage: `url(/zodiacs/${signSlug}.png)`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center top',
+                  }}
+                >
+                  {isFromChart && (
+                    <motion.span
+                      className={styles.chartBadge}
+                      initial={{ y: -16, opacity: 0, scale: 0.5 }}
+                      animate={{ y: 0, opacity: 1, scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.35 }}
+                    >
+                      🌙
+                    </motion.span>
+                  )}
+                </div>
                 <span className={styles.rashiLabel}>
                   {localeName}
-                  <span style={{ display: 'block', fontSize: '0.68rem', opacity: 0.85, fontWeight: 500 }}>
+                  <span className={styles.rashiLetters}>
                     {rashi.letters}
                   </span>
                 </span>

@@ -49,6 +49,18 @@
   --input-border: rgba(255, 255, 255, 0.12);
   --input-focus-ring: rgba(139, 92, 246, 0.25);
 
+  /* Theme-aware Surfaces */
+  --surface-subtle: rgba(15, 23, 42, 0.48);
+  --surface-elevated: rgba(30, 41, 59, 0.85);
+  --surface-input-bar: rgba(15, 23, 42, 0.92);
+
+  /* Theme-aware Semantic Accents */
+  --accent-emerald: #34d399;
+  --accent-amber: #fbbf24;
+  --accent-cyan: #7dd3fc;
+  --accent-violet: #c4b5fd;
+  --accent-rose: #fda4af;
+
   /* ===== TYPOGRAPHY ===== */
   --font-family-base: 'Inter Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Bengali Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   --font-size-xs: 0.75rem;
@@ -89,31 +101,6 @@
   --container-max: 1280px;
   --container-narrow: 720px;
   --header-height: 76px;
-}
-
-[data-theme='light'] {
-  --color-bg-deep: #f5f3ff;
-  --color-bg-elevated: #ffffff;
-  --color-bg-card: #ffffff;
-  --text-color: #1a202c;
-  --text-color-strong: #0f172a;
-  --text-color-soft: #334155;
-  --text-muted: #64748b;
-  --text-faint: #94a3b8;
-  --glass-bg: rgba(255, 255, 255, 0.6);
-  --glass-bg-hover: rgba(255, 255, 255, 0.85);
-  --glass-border: rgba(139, 92, 246, 0.2);
-  --glass-border-strong: rgba(139, 92, 246, 0.4);
-  --primary-glow: rgba(139, 92, 246, 0.3);
-  --secondary-glow: rgba(56, 189, 248, 0.25);
-  --overlay-color: rgba(240, 244, 255, 0.5);
-  --overlay-color-strong: rgba(240, 244, 255, 0.85);
-  --card-shadow: 0 8px 32px rgba(139, 92, 246, 0.12);
-  --card-shadow-elevated: 0 16px 48px rgba(139, 92, 246, 0.18);
-  --card-glow: 0 0 30px rgba(139, 92, 246, 0.15);
-  --input-bg: rgba(255, 255, 255, 0.85);
-  --input-border: rgba(139, 92, 246, 0.25);
-  --input-focus-ring: rgba(139, 92, 246, 0.35);
 }
 
 /* =============================================
@@ -610,6 +597,11 @@ textarea::placeholder {
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 0.88rem;
   color: #7dd3fc;
+}
+
+[data-theme='light'] .markdown-body code {
+  background: rgba(124, 58, 237, 0.08);
+  color: #0369a1;
 }
 
 /* Section-wise Table Formatting */

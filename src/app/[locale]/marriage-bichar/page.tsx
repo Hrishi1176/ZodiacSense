@@ -310,7 +310,7 @@ export default function MarriageBichar() {
             transition={{ duration: 0.4 }}
           >
             {isTranslating && (
-              <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: '#fbbf24', fontWeight: 600 }}>
+              <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: 'var(--accent-amber)', fontWeight: 600 }}>
                 ⏳ {t('translating_report')}
               </div>
             )}
@@ -451,7 +451,7 @@ export default function MarriageBichar() {
                           color: 'var(--text-color-soft)',
                         }}
                       >
-                        <div style={{ fontWeight: 700, color: '#fbbf24' }}>{fmt.format(new Date(`${m.date}T00:00:00`))}</div>
+                        <div style={{ fontWeight: 700, color: 'var(--accent-amber)' }}>{fmt.format(new Date(`${m.date}T00:00:00`))}</div>
                         <div>🌙 {m.tithi}</div>
                         <div>⭐ {m.nakshatra}</div>
                         {m.reasons?.[0] && (
