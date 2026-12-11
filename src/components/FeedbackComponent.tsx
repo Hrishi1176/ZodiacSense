@@ -34,8 +34,8 @@ export default function FeedbackComponent({ readingId }: { readingId: string }) 
   }
 
   return (
-    <div style={{ marginTop: '2rem', padding: '1.5rem', background: 'rgba(255, 255, 255, 0.03)', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.1)', textAlign: 'center' }}>
-      <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem', color: '#e2e8f0' }}>{t('feedback_question')}</h3>
+    <div style={{ marginTop: '2rem', padding: '1.5rem', background: 'var(--glass-bg)', borderRadius: '12px', border: '1px solid var(--glass-border)', textAlign: 'center' }}>
+      <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem', color: 'var(--text-color-strong)' }}>{t('feedback_question')}</h3>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}>
         <button
           onClick={() => handleFeedback(true)}

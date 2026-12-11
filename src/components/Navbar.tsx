@@ -8,7 +8,8 @@ import { useSession, signOut } from 'next-auth/react';
 import i18nConfig from '../../i18nConfig';
 import styles from './Navbar.module.css';
 import { User as UserIcon, LogOut, LayoutDashboard, Menu, X } from 'lucide-react';
-import { useTheme } from './ThemeProvider';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { fetchAstrologerWorkspace, resetAstrologerState } from '@/store/slices/astrologerSlice';
 import AuthModal from './AuthModal';
 import LogoutModal from './LogoutModal';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -17,12 +18,28 @@ export default function Navbar({ locale }: { locale: string }) {
   const { t, i18n } = useTranslation();
   const currentPathname = usePathname();
   const currentLocale = i18n.language || locale;
-  const { theme, toggleTheme } = useTheme();
   const { data: session } = useSession();
+  const dispatch = useAppDispatch();
+  const isAstrologer = useAppSelector((state) => state.astrologer.registered);
+  const astroInitialized = useAppSelector((state) => state.astrologer.initialized);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [seekerModeOverride, setSeekerModeOverride] = useState(false);
+
+  useEffect(() => {
+    if (!session) {
+      dispatch(resetAstrologerState());
+      return;
+    }
+    if (!astroInitialized) {
+      void dispatch(fetchAstrologerWorkspace());
+    }
+  }, [session, astroInitialized, dispatch]);
+
+  const inAstrologerDashboard = currentPathname.includes('/astrologer');
+  const inAstrologerMode = inAstrologerDashboard || (isAstrologer && !seekerModeOverride);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 16);
@@ -61,12 +78,15 @@ export default function Navbar({ locale }: { locale: string }) {
     changeLocale(e.target.value);
   };
 
-  const navLinks = [
-    { href: '/horoscope', label: t('nav_horoscope', 'Horoscope'), icon: '🔮' },
-    { href: '/palm-reading', label: t('palm_reading'), icon: '✋' },
-    { href: '/birth-chart', label: t('birth_chart'), icon: '🌌' },
-    { href: '/marriage-bichar', label: t('marriage_bichar'), icon: '💍' },
-  ];
+  const navLinks = inAstrologerMode
+    ? [{ href: '/astrologer', label: 'Astrologer Workspace', icon: '🌟' }]
+    : [
+        { href: '/horoscope', label: t('nav_horoscope', 'Horoscope'), icon: '🔮' },
+        { href: '/palm-reading', label: t('palm_reading'), icon: '✋' },
+        { href: '/birth-chart', label: t('birth_chart'), icon: '🌌' },
+        { href: '/marriage-bichar', label: t('marriage_bichar'), icon: '💍' },
+        { href: '/consultations', label: t('nav_consult', 'Consult'), icon: '💬' },
+      ];
 
   const closeMobile = () => setIsMobileMenuOpen(false);
 
@@ -74,12 +94,14 @@ export default function Navbar({ locale }: { locale: string }) {
     <>
       <nav className={`${styles.navbar} ${isScrolled ? styles.scrolled : ''}`}>
         <div className={styles.navContainer}>
-          <Link href="/" className={styles.logo} onClick={closeMobile}>
+          <Link href={inAstrologerDashboard ? '/astrologer' : '/'} className={styles.logo} onClick={closeMobile}>
             <div className={styles.logoPlanetContainer}>
               <div className={styles.logoPlanetOrb} />
               <div className={styles.logoPlanetRing} />
             </div>
-            <span className={styles.logoText}>ZodiacSense</span>
+            <span className={styles.logoText}>
+              {inAstrologerDashboard ? 'ZodiacSense Astrologer' : 'ZodiacSense'}
+            </span>
           </Link>
 
           <div className={styles.navLinks}>
@@ -89,7 +111,7 @@ export default function Navbar({ locale }: { locale: string }) {
                 <span className={styles.navLinkLabel}>{link.label}</span>
               </Link>
             ))}
-            {session && (
+            {session && !inAstrologerMode && (
               <>
                 <Link href="/dashboard" className={styles.dashboardLink}>
                   <LayoutDashboard size={16} />
@@ -101,21 +123,19 @@ export default function Navbar({ locale }: { locale: string }) {
                 </Link>
               </>
             )}
+            {session && isAstrologer && (
+              <button
+                type="button"
+                onClick={() => setSeekerModeOverride((p) => !p)}
+                className={styles.dashboardLink}
+                style={{ cursor: 'pointer', fontSize: '0.82rem' }}
+              >
+                <span>{inAstrologerMode ? 'Switch to Seeker View' : 'Astrologer Mode'}</span>
+              </button>
+            )}
           </div>
 
           <div className={styles.actions}>
-            <button
-              suppressHydrationWarning
-              onClick={toggleTheme}
-              className={styles.themeToggle}
-              aria-label="Toggle theme"
-              title={theme === 'dark' ? t('nav_theme_light') : t('nav_theme_dark')}
-            >
-              <span className={styles.toggleKnob}>
-                {theme === 'dark' ? '🌙' : '☀️'}
-              </span>
-            </button>
-
             <select
               suppressHydrationWarning
               value={currentLocale}
@@ -211,7 +231,7 @@ export default function Navbar({ locale }: { locale: string }) {
                   </Link>
                 </motion.div>
               ))}
-              {session && (
+              {session && !inAstrologerMode && (
                 <>
                   <motion.div
                     initial={{ opacity: 0, x: -20 }}
@@ -233,6 +253,23 @@ export default function Navbar({ locale }: { locale: string }) {
                       <span>{t('nav_my_profile')}</span>
                     </Link>
                   </motion.div>
+                </>
+              )}
+              {session && (
+                <>
+                  {isAstrologer && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeekerModeOverride((p) => !p);
+                        closeMobile();
+                      }}
+                      className={styles.mobileNavLink}
+                      style={{ width: '100%', cursor: 'pointer' }}
+                    >
+                      <span>{inAstrologerMode ? '🔄 Switch to Seeker View' : '🌟 Switch to Astrologer Mode'}</span>
+                    </button>
+                  )}
                   <motion.button
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}

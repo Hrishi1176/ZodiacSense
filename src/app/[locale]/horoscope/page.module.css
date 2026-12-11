@@ -63,8 +63,17 @@
 }
 
 
+.rashiItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
 .rashiCard {
   position: relative;
+  width: 100%;
   border: 2.5px solid rgba(228, 178, 92, 0.3);
   border-radius: 50%;
   aspect-ratio: 1 / 1;
@@ -72,7 +81,6 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  cursor: pointer;
   transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
   background-color: #0b071a;
@@ -86,17 +94,15 @@
   border-radius: 50%;
   background: linear-gradient(
     to bottom,
-    transparent 50%,
-    rgba(5, 5, 20, 0.8) 85%,
-    rgba(0, 0, 0, 0.95) 100%
+    transparent 65%,
+    rgba(5, 5, 20, 0.35) 100%
   );
   z-index: 1;
   transition: opacity 0.3s ease;
 }
 
-.rashiCard:hover {
+.rashiItem:hover .rashiCard {
   border-color: rgba(228, 178, 92, 0.85);
-  transform: translateY(-4px) scale(1.04);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(228, 178, 92, 0.4);
 }
 
@@ -109,9 +115,9 @@
 .rashiCard.selected::before {
   background: linear-gradient(
     to bottom,
-    rgba(228, 178, 92, 0.1) 0%,
-    transparent 45%,
-    rgba(0, 0, 0, 0.92) 100%
+    rgba(228, 178, 92, 0.12) 0%,
+    transparent 55%,
+    rgba(5, 5, 20, 0.35) 100%
   );
 }
 
@@ -214,15 +220,25 @@
 .rashiLabel {
   position: relative;
   z-index: 2;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 700;
   text-align: center;
-  color: #fff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 1), 0 0 10px rgba(228, 178, 92, 0.7);
-  padding: 0.35rem 0.6rem 0.55rem;
-  line-height: 1.2;
-  letter-spacing: 0.03em;
-  margin-bottom: 0.2rem;
+  color: var(--text-color-strong, #fff);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  padding: 0;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  margin-bottom: 0;
+}
+
+.rashiLetters {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted, #cbd5e1);
+  font-weight: 500;
+  margin-top: 0.15rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 
@@ -248,8 +264,11 @@
 
 @media (max-width: 480px) {
   .rashiLabel {
-    font-size: 0.72rem;
-    padding: 0.25rem 0.35rem 0.45rem;
+    font-size: 0.78rem;
+    padding: 0;
+  }
+  .rashiLetters {
+    font-size: 0.64rem;
   }
   .resultContainer {
     padding: 1rem 0.75rem;

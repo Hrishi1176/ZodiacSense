@@ -274,7 +274,7 @@ export default function BirthChart() {
             transition={{ duration: 0.4 }}
           >
             {isTranslating && (
-              <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: '#fbbf24', fontWeight: 600 }}>
+              <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: 'var(--accent-amber)', fontWeight: 600 }}>
                 ⏳ {t('translating_report')}
               </div>
             )}

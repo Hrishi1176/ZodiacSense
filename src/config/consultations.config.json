@@ -1,0 +1,79 @@
+{
+  "currency": "INR",
+  "commissionRate": 0.25,
+  "durationMinutesOptions": [15, 30, 45, 60, 90, 120],
+  "minDurationMinutes": 15,
+  "maxDurationMinutes": 120,
+  "userPlans": {
+    "free": {
+      "code": "free",
+      "name": "Free AI Seeker",
+      "monthlyPriceInr": 0,
+      "includedChatMinutes": 0,
+      "includedVideoMinutes": 0,
+      "topupDiscountPercent": 0
+    },
+    "basic_99": {
+      "code": "basic_99",
+      "name": "Basic Seeker",
+      "monthlyPriceInr": 49,
+      "includedChatMinutes": 15,
+      "includedVideoMinutes": 0,
+      "topupDiscountPercent": 10
+    },
+    "plus_299": {
+      "code": "plus_299",
+      "name": "Seeker Plus",
+      "monthlyPriceInr": 149,
+      "includedChatMinutes": 30,
+      "includedVideoMinutes": 15,
+      "topupDiscountPercent": 15
+    }
+  },
+  "userDurationPricingInr": {
+    "chat": {
+      "15": 79,
+      "30": 149,
+      "45": 219,
+      "60": 279,
+      "90": 399,
+      "120": 499
+    },
+    "video": {
+      "15": 129,
+      "30": 249,
+      "45": 349,
+      "60": 449,
+      "90": 649,
+      "120": 849
+    }
+  },
+  "astrologerPlans": {
+    "starter_199": {
+      "code": "starter_199",
+      "name": "Starter Acharya",
+      "monthlyPriceInr": 99,
+      "dailyUsersLimit": 3,
+      "monthlyUsersLimit": 45
+    },
+    "pro_599": {
+      "code": "pro_599",
+      "name": "Growth Pro",
+      "monthlyPriceInr": 299,
+      "dailyUsersLimit": 8,
+      "monthlyUsersLimit": 150
+    },
+    "master_1299": {
+      "code": "master_1299",
+      "name": "Master Studio",
+      "monthlyPriceInr": 699,
+      "dailyUsersLimit": 18,
+      "monthlyUsersLimit": 400
+    }
+  },
+  "astrologerDailyTopUps": {
+    "plus_2": { "code": "plus_2", "extraUsers": 2, "priceInr": 29 },
+    "plus_5": { "code": "plus_5", "extraUsers": 5, "priceInr": 59 },
+    "plus_10": { "code": "plus_10", "extraUsers": 10, "priceInr": 99 }
+  }
+}

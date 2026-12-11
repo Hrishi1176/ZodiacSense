@@ -16,19 +16,19 @@ const LIGHT_STYLES: Record<TrafficLight, { badge: string; bg: string; border: st
     badge: '🟢',
     bg: 'rgba(16, 185, 129, 0.10)',
     border: 'rgba(16, 185, 129, 0.35)',
-    textColor: '#34d399',
+    textColor: 'var(--accent-emerald)',
   },
   yellow: {
     badge: '🟡',
     bg: 'rgba(245, 158, 11, 0.10)',
     border: 'rgba(245, 158, 11, 0.35)',
-    textColor: '#fbbf24',
+    textColor: 'var(--accent-amber)',
   },
   red: {
     badge: '🔴',
     bg: 'rgba(239, 68, 68, 0.10)',
     border: 'rgba(239, 68, 68, 0.35)',
-    textColor: '#f87171',
+    textColor: 'var(--accent-rose)',
   },
 };
 
@@ -83,7 +83,7 @@ export default function PlainSummaryCard({ summary, language }: PlainSummaryCard
                 style={{
                   padding: '0.75rem 0.9rem',
                   borderRadius: '12px',
-                  background: 'rgba(15, 23, 42, 0.42)',
+                  background: 'var(--surface-subtle)',
                   border: `1px solid ${areaTheme.border}`,
                 }}
               >
@@ -103,7 +103,7 @@ export default function PlainSummaryCard({ summary, language }: PlainSummaryCard
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.8rem' }}>
         {summary.doList.length > 0 && (
           <div style={{ padding: '0.75rem 0.9rem', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.86rem', color: '#34d399', marginBottom: '0.35rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.86rem', color: 'var(--accent-emerald)', marginBottom: '0.35rem' }}>
               <CheckCircle2 size={15} />
               <span>{t('plain_do_title', 'What Helps You')}</span>
             </div>
@@ -115,7 +115,7 @@ export default function PlainSummaryCard({ summary, language }: PlainSummaryCard
 
         {summary.avoidList.length > 0 && (
           <div style={{ padding: '0.75rem 0.9rem', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.25)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.86rem', color: '#fbbf24', marginBottom: '0.35rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.86rem', color: 'var(--accent-amber)', marginBottom: '0.35rem' }}>
               <AlertTriangle size={15} />
               <span>{t('plain_avoid_title', 'Be Careful With')}</span>
             </div>
@@ -127,7 +127,7 @@ export default function PlainSummaryCard({ summary, language }: PlainSummaryCard
 
         {summary.freeRemedy && (
           <div style={{ padding: '0.75rem 0.9rem', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.10)', border: '1px solid rgba(139, 92, 246, 0.28)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.86rem', color: '#c4b5fd', marginBottom: '0.35rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.86rem', color: 'var(--color-primary)', marginBottom: '0.35rem' }}>
               <HeartHandshake size={15} />
               <span>{t('plain_remedy_title', 'Simple Free Habit')}</span>
             </div>

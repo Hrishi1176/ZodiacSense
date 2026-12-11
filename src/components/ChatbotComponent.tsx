@@ -121,7 +121,7 @@ export default function ChatbotComponent({
     <div
       style={{
         marginTop: '2.5rem',
-        background: 'rgba(15, 23, 42, 0.65)',
+        background: 'var(--surface-subtle)',
         backdropFilter: 'blur(16px)',
         border: '1px solid rgba(139, 92, 246, 0.35)',
         borderRadius: '20px',
@@ -157,10 +157,10 @@ export default function ChatbotComponent({
             <Sparkles size={18} color="#fff" />
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#f8fafc', fontWeight: 600 }}>
+            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-color-strong)', fontWeight: 600 }}>
               {t('chat_title', { defaultValue: 'Ask Simple Questions About Your Chart' })}
             </h3>
-            <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               {t('chat_subtitle', { defaultValue: 'Clear answers grounded in your verified chart & free daily remedies' })}
             </span>
           </div>
@@ -183,7 +183,7 @@ export default function ChatbotComponent({
 
       {messages.length === 0 && (
         <div style={{ padding: 'clamp(0.85rem, 3vw, 1.25rem) clamp(0.9rem, 3vw, 1.5rem) 0.5rem', borderBottom: '1px dashed rgba(255, 255, 255, 0.08)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1', fontSize: '0.85rem', marginBottom: '0.75rem', fontWeight: 500 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-color-soft)', fontSize: '0.85rem', marginBottom: '0.75rem', fontWeight: 500 }}>
             <HelpCircle size={15} color="#a78bfa" />
             <span>{t('chat_suggested_title', { defaultValue: 'Tap a quick question:' })}</span>
           </div>
@@ -195,9 +195,9 @@ export default function ChatbotComponent({
                 onClick={() => sendQuery(sq)}
                 disabled={loading || remainingQuota <= 0}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
+                  background: 'var(--glass-bg)',
                   border: '1px solid rgba(139, 92, 246, 0.25)',
-                  color: '#e2e8f0',
+                  color: 'var(--text-color)',
                   padding: '0.45rem 0.9rem',
                   borderRadius: '12px',
                   fontSize: '0.82rem',
@@ -240,12 +240,12 @@ export default function ChatbotComponent({
                 background:
                   msg.role === 'user'
                     ? 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)'
-                    : 'rgba(30, 41, 59, 0.85)',
+                    : 'var(--surface-elevated)',
                 border:
                   msg.role === 'user'
                     ? '1px solid rgba(139, 92, 246, 0.5)'
-                    : '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#f8fafc',
+                    : '1px solid var(--glass-border)',
+                color: msg.role === 'user' ? '#ffffff' : 'var(--text-color-strong)',
                 fontSize: '0.95rem',
                 lineHeight: 1.6,
                 boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
@@ -256,7 +256,7 @@ export default function ChatbotComponent({
               {msg.role === 'user' ? (
                 msg.content
               ) : (
-                <div className="markdown-body" style={{ color: '#f1f5f9' }}>
+                <div className="markdown-body" style={{ color: 'var(--text-color-strong)' }}>
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                 </div>
               )}
@@ -268,11 +268,11 @@ export default function ChatbotComponent({
           <div
             style={{
               alignSelf: 'flex-start',
-              background: 'rgba(30, 41, 59, 0.85)',
+              background: 'var(--surface-elevated)',
               border: '1px solid rgba(139, 92, 246, 0.3)',
               padding: '0.75rem 1.25rem',
               borderRadius: '16px',
-              color: '#c084fc',
+              color: 'var(--color-primary)',
               fontSize: '0.9rem',
               display: 'flex',
               alignItems: 'center',
@@ -290,8 +290,8 @@ export default function ChatbotComponent({
         onSubmit={handleSend}
         style={{
           display: 'flex',
-          borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-          background: 'rgba(15, 23, 42, 0.95)',
+          borderTop: '1px solid var(--glass-border)',
+          background: 'var(--surface-input-bar)',
           padding: '0.45rem',
           alignItems: 'center',
           gap: '0.4rem',
@@ -312,7 +312,7 @@ export default function ChatbotComponent({
             padding: '0.75rem 0.9rem',
             background: 'transparent',
             border: 'none',
-            color: '#fff',
+            color: 'var(--text-color-strong)',
             fontSize: '0.95rem',
             outline: 'none',
           }}

@@ -213,12 +213,12 @@ export default function AstrologyReport({ result, metadata, birthData }: Astrolo
 
   const verificationBadge = () => {
     if (metadata.verificationStatus === 'skipped') {
-      return <span style={{ color: '#94a3b8' }}>⏳ {t('report_verification_skipped', 'Basic check only')}</span>;
+      return <span style={{ color: 'var(--text-muted)' }}>⏳ {t('report_verification_skipped', 'Basic check only')}</span>;
     }
     if (metadata.verified) {
-      return <span style={{ color: '#34d399' }}>{t('report_verified')}</span>;
+      return <span style={{ color: 'var(--accent-emerald)' }}>{t('report_verified')}</span>;
     }
-    return <span style={{ color: '#fbbf24' }}>{t('report_with_notes')}</span>;
+    return <span style={{ color: 'var(--accent-amber)' }}>{t('report_with_notes')}</span>;
   };
 
   return (

@@ -14,6 +14,7 @@ This `docs/` directory is the **single source of truth** for ZodiacSense archite
 | [docs/ACCURACY_AND_PLAIN_LANGUAGE_PLAN.md](ACCURACY_AND_PLAIN_LANGUAGE_PLAN.md) | Deep end-to-end plan for **top astrological/palm accuracy**, **everyday/uneducated-user comprehension**, **voice narration**, and **ethical free remedies** | Product, Engineering, AI Prompting, UX |
 | [docs/ARCHITECTURE_AND_INTEGRATION.md](ARCHITECTURE_AND_INTEGRATION.md) | Full end-to-end functional audit, target architecture, free-tier AI routing, caching, DB schemas, security, and integration contracts | Backend, Frontend, DevOps |
 | [docs/ROADMAP.md](ROADMAP.md) | Phased delivery roadmap (Phase 0 → Phase 4) with priorities, owners, and acceptance gates | Product & Engineering |
+| [docs/ASTROLOGER_CONSULTATION_PLAN.md](ASTROLOGER_CONSULTATION_PLAN.md) | Dual subscriptions (with monthly limits & top-ups), hourly consultations, and LiveKit + Ably MVP architecture | Product, Engineering, Operations |
 | [docs/TESTING_AND_PR_GATES.md](TESTING_AND_PR_GATES.md) | Complete pre-merge test suites (Static, Unit, API, E2E) and GitHub Actions workflow (`development` → `main`) | Engineering & QA |
 | [docs/skills/README.md](skills/README.md) | Modular agent skills governing code changes, accuracy rules, plain-language UI, free-tier efficiency, and PR verification | AI Coding Agents & Contributors |
 
@@ -50,6 +51,7 @@ ZodiacSense/
 │   ├── ACCURACY_AND_PLAIN_LANGUAGE_PLAN.md
 │   ├── ARCHITECTURE_AND_INTEGRATION.md
 │   ├── ROADMAP.md
+│   ├── ASTROLOGER_CONSULTATION_PLAN.md
 │   ├── TESTING_AND_PR_GATES.md
 │   └── skills/                  # Agent & contributor rules per domain
 ├── public/                      # Static media (zodiac icons, audio, video)

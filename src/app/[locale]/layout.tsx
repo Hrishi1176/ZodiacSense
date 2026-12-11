@@ -11,6 +11,7 @@ import Background from '@/components/Background';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import ReduxProvider from '@/store/ReduxProvider';
 import SessionProvider from '@/components/SessionProvider';
 import { ToastProvider } from '@/context/ToastContext';
 
@@ -64,24 +65,26 @@ export default async function RootLayout(props: {
   return (
     <html lang={locale} dir={dir(locale)} data-scroll-behavior="smooth" data-theme="dark" suppressHydrationWarning>
       <body>
-        <SessionProvider>
-          <ThemeProvider>
-            <ToastProvider>
-              <TranslationsProvider
-                namespaces={['common']}
-                locale={locale}
-                resources={resources}
-              >
-                <Background />
-                <Navbar locale={locale} />
-                <div className="main-content">
-                  {children}
-                </div>
-                <Footer />
-              </TranslationsProvider>
-            </ToastProvider>
-          </ThemeProvider>
-        </SessionProvider>
+        <ReduxProvider>
+          <SessionProvider>
+            <ThemeProvider>
+              <ToastProvider>
+                <TranslationsProvider
+                  namespaces={['common']}
+                  locale={locale}
+                  resources={resources}
+                >
+                  <Background />
+                  <Navbar locale={locale} />
+                  <div className="main-content">
+                    {children}
+                  </div>
+                  <Footer />
+                </TranslationsProvider>
+              </ToastProvider>
+            </ThemeProvider>
+          </SessionProvider>
+        </ReduxProvider>
       </body>
     </html>
   );

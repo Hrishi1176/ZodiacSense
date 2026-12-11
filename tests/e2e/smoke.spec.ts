@@ -24,6 +24,14 @@ async function mockSession(page: Page) {
     });
   });
 
+  await page.route('**/api/astrologers/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ registered: false }),
+    });
+  });
+
   await page.route('**/api/user/quota', async (route) => {
     await route.fulfill({
       status: 200,
@@ -90,10 +98,11 @@ test.describe('Suite D — E2E Smoke, Locale/Theme, Security & Plain-Language Fl
     await page.goto('/');
 
     await expect(page.getByText('ZodiacSense').first()).toBeVisible();
-    const initialTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'dark');
-    await page.getByRole('button', { name: 'Toggle theme' }).click();
-    const toggledTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-    expect(toggledTheme).not.toBe(initialTheme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    // Reload and verify dark theme remains enforced cleanly
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     // Switch locale to Hindi and Bengali cleanly via navbar dropdown
     const langSelect = page.getByLabel('Select Language');
@@ -341,6 +350,55 @@ test.describe('Suite D — E2E Smoke, Locale/Theme, Security & Plain-Language Fl
       });
     });
 
+    await page.route('**/api/astrologers**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          registered: false,
+          astrologers: [
+            {
+              id: 'astro_1',
+              displayName: 'Acharya Dev',
+              bio: 'Vedic Kundali & Marriage guide.',
+              languages: ['English', 'Hindi'],
+              specialties: ['Kundali'],
+              experienceYears: 8,
+              isOnline: true,
+              supportsChat: true,
+              supportsVideo: true,
+              ratingAvg: 4.9,
+              totalConsultations: 120,
+              dailySlotsRemaining: 2,
+              monthlySlotsRemaining: 30,
+            },
+          ],
+        }),
+      });
+    });
+
+    await page.route('**/api/subscriptions/user', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          subscription: {
+            planCode: 'basic_99',
+            includedChatMinutesRemaining: 30,
+            includedVideoMinutesRemaining: 0,
+            topupChatMinutes: 0,
+            topupVideoMinutes: 0,
+            totalChatMinutes: 30,
+            totalVideoMinutes: 0,
+          },
+        }),
+      });
+    });
+
+    await page.route('**/api/consultations', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ consultations: [] }) });
+    });
+
     await page.setViewportSize({ width: 360, height: 800 });
 
     // Open and close mobile drawer menu on home page first
@@ -349,7 +407,7 @@ test.describe('Suite D — E2E Smoke, Locale/Theme, Security & Plain-Language Fl
     await expect(page.getByRole('radiogroup', { name: 'Select Language' })).toBeVisible();
     await page.getByRole('button', { name: 'Close menu' }).click();
 
-    const routes = ['/dashboard', '/profile', '/palm-reading', '/privacy-policy'];
+    const routes = ['/dashboard', '/profile', '/palm-reading', '/consultations', '/astrologer', '/privacy-policy'];
     for (const r of routes) {
       await page.goto(r);
       await expect(page.locator('.main-content')).toBeVisible();
